@@ -7,34 +7,6 @@
 # reports zero arrest instances for that disability group, because OCR's
 # validation rules ARRS_RC4/RC5 require arrested students to be zero there.
 
-le_cell_names <- function() {
-  g <- expand.grid(RACE = c("WH", "BL"), SEX = c("M", "F"), TYPE = c("ARR", "REF"),
-                   DISAB = c("WODIS", "WDIS"), stringsAsFactors = FALSE)
-  ifelse(g$DISAB == "WDIS",
-         sprintf("SCH_DISCWDIS_%s_IDEA_%s_%s", g$TYPE, g$RACE, g$SEX),
-         sprintf("SCH_DISCWODIS_%s_%s_%s", g$TYPE, g$RACE, g$SEX))
-}
-
-# One school's row of the Referrals and Arrests file. `cells` overrides named
-# cells; `instances` sets the ARRS-1/ARRS-4 instance counts, or drops them
-# (NULL), as in waves whose public file carries none.
-le_school <- function(combokey, fill = 0, cells = list(),
-                      instances = c(ARR_WODIS = 0, ARR_IDEA = 0,
-                                    REF_WODIS = 0, REF_IDEA = 0)) {
-  row <- data.frame(COMBOKEY = combokey, stringsAsFactors = FALSE)
-  for (nm in names(instances)) {
-    parts <- strsplit(nm, "_")[[1]]
-    row[[sprintf("SCH_%sINSTANCES_%s", parts[1], parts[2])]] <- instances[[nm]]
-  }
-  for (nm in le_cell_names()) row[[nm]] <- fill
-  for (nm in names(cells)) row[[nm]] <- cells[[nm]]
-  row
-}
-
-cell_value <- function(out, combokey, race, sex, col = "ARRESTS") {
-  out[[col]][out$COMBOKEY == combokey & out$RACE == race & out$SEX == sex]
-}
-
 test_that("crdc_le_value reads -9 as zero and every other reserve code as missing", {
   expect_equal(crdc_le_value(c(3, 0, -9, -3, -5, -6, -10, -11, -12, -13)),
                c(3, 0, 0, NA, NA, NA, NA, NA, NA, NA))
