@@ -36,7 +36,7 @@ pipeline is an R `targets` project.
   models and data stages.
 - `pm/`: project management. This holds `compass.toml`, `JOURNAL.md`, `decisions/`, the
   generated `STATUS.md`, and plans in `pm/plans/`. Plans and other PM artifacts never go
-  in `docs/`.
+  in `docs/`. `pm/handoffs/` holds dated session handoffs: snapshots, never maintained.
 - `white_paper.qmd`, `supplement.qmd`: pinned to release `2025.1` through `crdc_path()`.
   Do not re-point them at a newer release without asking.
 
