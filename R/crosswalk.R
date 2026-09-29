@@ -13,6 +13,15 @@ CROSSWALK_SHEET <- "K. CRDC and EDFacts Crosswalk"
 #' CCD geographic districts and aggregated back to this ID for citywide figures.
 NYC_CRDC_LEAID <- "3620580"
 
+# Left-pad IDs with zeros to 12 characters, the COMBOKEY / NCES school ID width.
+# Base R rather than stringr so the data-layer CI job needs no extra package.
+pad12 <- function(x) {
+  x <- as.character(x)
+  short <- !is.na(x) & nchar(x) < 12
+  x[short] <- paste0(strrep("0", 12 - nchar(x[short])), x[short])
+  x
+}
+
 #' Read the Appendix K crosswalk from one Appendix Workbook.
 #'
 #' @param path path to the wave's Appendix Workbook (.xlsx).
@@ -38,8 +47,8 @@ read_crdc_crosswalk <- function(path, year_full) {
 build_crosswalk <- function(crosswalks) {
   xw <- do.call(rbind, crosswalks)
   xw <- xw[!is.na(xw$ncessch) & !is.na(xw$COMBOKEY), ]
-  xw$ncessch <- stringr::str_pad(xw$ncessch, width = 12, side = "left", pad = "0")
-  xw$COMBOKEY <- stringr::str_pad(xw$COMBOKEY, width = 12, side = "left", pad = "0")
+  xw$ncessch <- pad12(xw$ncessch)
+  xw$COMBOKEY <- pad12(xw$COMBOKEY)
   rownames(xw) <- NULL
   xw
 }
@@ -68,7 +77,7 @@ crosswalk_for_wave <- function(xw, year_full) {
 
 # 12-character CCD school key, matching CRDC's COMBOKEY format.
 ccd_school_key <- function(ccd) {
-  stringr::str_pad(ccd$ncessch_num, width = 12, side = "left", pad = "0")
+  pad12(format(ccd$ncessch_num, scientific = FALSE, trim = TRUE))
 }
 
 # The NCES school ID each CRDC school joins CCD on.
