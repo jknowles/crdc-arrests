@@ -616,7 +616,6 @@ generate_subset_data <- function(data, race_val, sex_val) {
   if (!is.factor(subset_data$YEAR)) {
     subset_data$YEAR <- as.factor(subset_data$YEAR)
   }
-t
   # Ensure LEAID is properly formatted for random effects
   if (!is.factor(subset_data$LEAID)) {
     subset_data$LEAID <- as.factor(subset_data$LEAID)
