@@ -304,7 +304,7 @@ list(
     unified_m2_mod,
     brm(
       unified_m2_fml,
-      data = recent_data$data,
+      data = referral_model_data(recent_data$data),
       seed = 11213,
       prior = make_arrest_priors(),
       sample_prior = TRUE,
@@ -367,7 +367,7 @@ list(
     unified_m4_mod,
     brm(
       unified_m4_fml,
-      data = three_year_data$data,
+      data = referral_model_data(three_year_data$data),
       seed = 11213,
       prior = make_arrest_priors(),
       sample_prior = TRUE,
@@ -400,7 +400,7 @@ list(
     unified_m5_mod,
     brm(
       unified_m5_fml,
-      data = three_year_data$data,
+      data = referral_model_data(three_year_data$data, M5_REFERRAL_COVARIATES),
       seed = 11213,
       prior = make_arrest_priors(),
       sample_prior = TRUE,
@@ -478,7 +478,7 @@ list(
     command = {
       obj <- brm(
         stratified_m2_fml,
-        data = recent_data_group,
+        data = referral_model_data(recent_data_group),
         seed = 11213,
         prior = make_arrest_priors(),
         sample_prior = TRUE,
@@ -545,7 +545,7 @@ list(
     command = {
       obj <- brm(
         stratified_m4_fml,
-        data = three_year_data_group,
+        data = referral_model_data(three_year_data_group),
         seed = 11213,
         prior = make_arrest_priors(),
         sample_prior = TRUE,
@@ -583,7 +583,7 @@ list(
     command = {
       obj <- brm(
         stratified_m5_fml,
-        data = three_year_data_group,
+        data = referral_model_data(three_year_data_group, M5_REFERRAL_COVARIATES),
         seed = 11213,
         prior = make_arrest_priors(),
         sample_prior = TRUE,

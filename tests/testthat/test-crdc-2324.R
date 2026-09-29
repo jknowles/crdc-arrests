@@ -173,8 +173,11 @@ test_that("reshape_le reads 2023-24 skipped arrest cells as zero, never negative
   skip_if_not_installed("tidyr")
   suppressPackageStartupMessages({library(dplyr); library(tidyr)})
   out <- suppressMessages(reshape_le(le_2324_fixture(), year = "23-24"))
-  expect_true(all(out$ARRESTS >= 0))
-  expect_true(all(out$REFERRALS >= 0))
+  binary <- out$SEX %in% c("M", "F")
+  expect_true(all(out$ARRESTS[binary] >= 0))
+  expect_true(all(out$REFERRALS[binary] >= 0))
+  # -10 (EO 14168 suppression) is missing, not zero; the enrollment join drops X.
+  expect_true(all(is.na(out$ARRESTS[out$SEX == "X"])))
   s1 <- out[out$COMBOKEY == "010000201705" & out$SEX %in% c("M", "F"), ]
   expect_equal(sum(s1$ARRESTS), 0)
   s2m <- out[out$COMBOKEY == "010000201706" & out$SEX == "M", ]

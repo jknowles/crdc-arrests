@@ -682,6 +682,13 @@ canonical_lea_names <- function(data) {
 
 #' Collapse CRDC data to LEA level
 #'
+#' Counts and rates cover the school cells that reported. `stu_enroll` is the
+#' enrollment of the cells that reported arrests (the models' binomial trials),
+#' `ref_enroll` that of the cells that reported referrals, and `enroll_all`
+#' every student; `share_enroll_reported` is stu_enroll / enroll_all. An LEA
+#' subgroup with no reporting cell has ARRESTS = NA and leaves the models
+#' through restrict_model_data().
+#'
 #' @param combined_data The combined CRDC and CCD data
 #'
 #' @return A collapsed data frame at the LEA level
@@ -700,24 +707,30 @@ rm(lea_names_canonical)
 
 # Where there are more arrests than students we reduce
   # arrests to be equal to the number of students enrolled
-  combined_data$ARRESTS[combined_data$ARRESTS > combined_data$stu_enroll] <-
-    combined_data$stu_enroll[combined_data$ARRESTS > combined_data$stu_enroll]
-  combined_data$REFERRALS[combined_data$REFERRALS  > combined_data$stu_enroll] <-
-    combined_data$stu_enroll[combined_data$REFERRALS  > combined_data$stu_enroll]
+  combined_data$ARRESTS <- pmin(combined_data$ARRESTS, combined_data$arr_enroll)
+  combined_data$REFERRALS <- pmin(combined_data$REFERRALS, combined_data$ref_enroll)
 
 # Collapse to district
 dist_ref_arr <- combined_data %>%
   group_by(YEAR, LEA_STATE, LEAID, LEA_NAME, RACE, SEX) %>%
-  summarize(ARRESTS = sum(ARRESTS),
-            REFERRALS = sum(REFERRALS),
-            stu_enroll = sum(stu_enroll)) %>%
-  mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
-         referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000)) %>%
+  summarize(ARRESTS = sum_reported(ARRESTS),
+            REFERRALS = sum_reported(REFERRALS),
+            ref_cells_missing = sum(is.na(REFERRALS)),
+            enroll_all = sum(stu_enroll),
+            stu_enroll = sum(arr_enroll),
+            ref_enroll = sum(ref_enroll)) %>%
+  mutate(share_enroll_reported = ifelse(enroll_all > 0, stu_enroll / enroll_all,
+                                        NA_real_),
+         arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
+         referral_rate = scaled_rate(REFERRALS, ref_enroll, scale_factor = 1000)) %>%
   group_by(YEAR, LEA_STATE, LEAID, LEA_NAME) |>
   mutate(total_enroll = sum(stu_enroll[RACE != "TOTAL" &
                                          SEX != "TOTAL"]),
-         total_referrals = sum(REFERRALS[RACE != "TOTAL" &
-                                         SEX != "TOTAL"]))
+         # A count, not a rate: an LEA missing any referral cell has no total
+         # comparable with a whole LEA's, so it gets none (decision for #9).
+         total_referrals = lea_total_referrals(REFERRALS, ref_cells_missing,
+                                               RACE != "TOTAL" & SEX != "TOTAL")) |>
+  select(-ref_cells_missing)
 
 }
 
@@ -761,10 +774,10 @@ restrict_model_data <- function(data, enrollment_cap = 30, dev_mode = FALSE, yea
                     filter(total_enroll >= enrollment_cap)
   }
 
-  # Global filters
+  # Global filters. Rows missing only referrals stay; the models that use them
+  # take referral_model_data().
   data <- data |> filter(LEA_STATE != "PR") |>
-          filter(!is.na(ARRESTS), !is.na(stu_enroll), !is.na(referral_rate),
-        !is.na(total_referrals))
+          filter(!is.na(ARRESTS), !is.na(stu_enroll))
 
   if (dev_mode) {
       sampled_leaids <- data |>
@@ -783,8 +796,8 @@ restrict_model_data <- function(data, enrollment_cap = 30, dev_mode = FALSE, yea
 
   # Where there are more arrests than students we reduce
   # arrests to be equal to the number of students enrolled
-  data$ARRESTS[data$ARRESTS > data$stu_enroll] <- data$stu_enroll[data$ARRESTS > data$stu_enroll]
-  data$REFERRALS[data$REFERRALS  > data$stu_enroll] <- data$stu_enroll[data$REFERRALS  > data$stu_enroll]
+  data$ARRESTS <- pmin(data$ARRESTS, data$stu_enroll)
+  data$REFERRALS <- pmin(data$REFERRALS, data$ref_enroll)
   # log total referrals to improve sampler performance
   data$total_referrals <- log1p(data$total_referrals)
   data$referral_rate <- log1p(data$referral_rate)
@@ -810,6 +823,37 @@ restrict_model_data <- function(data, enrollment_cap = 30, dev_mode = FALSE, yea
 
   return(out)
 
+}
+
+#' The referral covariates in m5's formula.
+M5_REFERRAL_COVARIATES <- c("referral_rate", "total_referrals")
+
+# An LEA-year's total referrals over its subgroup cells, or NA if any school
+# cell in them is missing referrals.
+lea_total_referrals <- function(referrals, cells_missing, subgroup) {
+  if (sum(cells_missing[subgroup]) > 0) return(NA_real_)
+  sum_reported(referrals[subgroup])
+}
+
+#' Model data for the models with referral covariates (m2, m4, m5).
+#'
+#' restrict_model_data() keeps LEA subgroups that reported arrests but not
+#' referrals. The referral models drop them here, explicitly, rather than
+#' through brms's silent NA handling.
+#'
+#' @param data model data frame.
+#' @param covariates the referral covariates the model uses: referral_rate for
+#'   m2 and m4, plus total_referrals for m5.
+#' @return `data` without rows missing any of `covariates`.
+#' @seealso M5_REFERRAL_COVARIATES
+referral_model_data <- function(data, covariates = "referral_rate") {
+  stopifnot(all(covariates %in% names(data)))
+  keep <- stats::complete.cases(data[covariates])
+  if (!all(keep)) {
+    cli::cli_alert_info(
+      "Referral models: dropping {sum(!keep)} of {length(keep)} rows missing referrals.")
+  }
+  data[keep, , drop = FALSE]
 }
 
 make_arrest_priors <- function(int_only = FALSE) {
@@ -844,6 +888,11 @@ na_zero <- function(x) {
 
 #' Reshape LE rate data to long format
 #'
+#' Adds school totals across races, sexes and both. A cell whose arrest
+#' (referral) count is missing adds nothing to a total's count or to its
+#' denominator, `arr_enroll` (`ref_enroll`); `stu_enroll` keeps every student.
+#' A total with no reporting cell is NA.
+#'
 #' @param sch_referrals The school referrals data
 #' @param year The wave being processed, e.g. "23-24". Required.
 #'
@@ -851,47 +900,42 @@ na_zero <- function(x) {
 reshape_le_rate_long <- function(sch_referrals, year) {
   # Remove disability categories we won't use
     sch_referrals <- sch_referrals %>%
+      ungroup() %>%
       select(COMBOKEY:SEX, ARRESTS:stu_enroll)
 
-    sch_referrals_long <- sch_referrals %>%
-    mutate(stu_enroll = na_zero(stu_enroll),
-          ARRESTS = na_zero(ARRESTS),
-          REFERRALS = na_zero(REFERRALS))  %>%
-    mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
-          referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000))
+    # Enrollment reserve codes (mostly -9) read as zero students. A positive
+    # count over no known students has no denominator, so it is not reported.
+    no_enroll_arr <- no_enroll_count(sch_referrals$ARRESTS, sch_referrals$stu_enroll)
+    no_enroll_ref <- no_enroll_count(sch_referrals$REFERRALS, sch_referrals$stu_enroll)
+    if (any(no_enroll_arr | no_enroll_ref)) {
+      cli::cli_alert_warning(paste0(
+        "CRDC {year}: {sum(no_enroll_arr | no_enroll_ref)} cells report arrests or ",
+        "referrals but no enrollment; left NA."))
+    }
 
-    # Aggregate the total for each race across both sexes
+    sch_referrals_long <- sch_referrals %>%
+    mutate(ARRESTS = ifelse(no_enroll_arr, NA_real_, ARRESTS),
+          REFERRALS = ifelse(no_enroll_ref, NA_real_, REFERRALS),
+          stu_enroll = na_zero(stu_enroll),
+          arr_enroll = ifelse(is.na(ARRESTS), 0, stu_enroll),
+          ref_enroll = ifelse(is.na(REFERRALS), 0, stu_enroll)) %>%
+    le_rates()
+
+  # Aggregate the total for each race across both sexes
   sch_referrals_long_sex <- sch_referrals_long %>%
     mutate(SEX = "TOTAL") %>%
-    group_by(COMBOKEY, RACE, SEX) %>%
-    summarise(stu_enroll = sum(stu_enroll, na.rm = TRUE),
-              ARRESTS = sum(ARRESTS, na.rm = TRUE),
-              REFERRALS = sum(REFERRALS, na.rm = TRUE)) %>%
-    mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
-          referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000))
-
+    le_totals()
 
   # Aggregate the total for each sex across all races
   sch_referrals_long_race <- sch_referrals_long %>%
     mutate(RACE = "TOTAL") %>%
-    group_by(COMBOKEY, RACE, SEX) %>%
-    summarise(stu_enroll = sum(stu_enroll, na.rm = TRUE),
-              ARRESTS = sum(ARRESTS, na.rm = TRUE),
-              REFERRALS = sum(REFERRALS, na.rm = TRUE)) %>%
-    mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
-          referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000))
+    le_totals()
 
   # Aggregate the total for each school across all races and sexes
   sch_referrals_long_total <- sch_referrals_long %>%
     mutate(RACE = "TOTAL") %>%
     mutate(SEX = "TOTAL") %>%
-    group_by(COMBOKEY,
-            RACE, SEX) %>%
-    summarise(stu_enroll = sum(stu_enroll, na.rm = TRUE),
-              ARRESTS = sum(ARRESTS, na.rm = TRUE),
-              REFERRALS = sum(REFERRALS, na.rm = TRUE)) %>%
-    mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
-          referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000))
+    le_totals()
 
   # Stack all of these combinations together
   sch_referrals_long <- bind_rows(
@@ -913,6 +957,35 @@ reshape_le_rate_long <- function(sch_referrals, year) {
 
     return(sch_referrals_long)
 
+}
+
+# Cells with a positive count and no known enrollment.
+no_enroll_count <- function(count, enroll) {
+  !is.na(count) & count > 0 & is.na(enroll)
+}
+
+#' Sum the reported values; NA when none were reported.
+sum_reported <- function(x) {
+  if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+}
+
+# Arrest and referral rates per 1,000, each over its own reporting enrollment.
+le_rates <- function(data) {
+  mutate(data,
+         arrest_rate = scaled_rate(ARRESTS, arr_enroll, scale_factor = 1000),
+         referral_rate = scaled_rate(REFERRALS, ref_enroll, scale_factor = 1000))
+}
+
+# School totals over the grouping left after RACE and/or SEX are set to TOTAL.
+le_totals <- function(data) {
+  data %>%
+    group_by(COMBOKEY, RACE, SEX) %>%
+    summarise(stu_enroll = sum(stu_enroll),
+              arr_enroll = sum(arr_enroll),
+              ref_enroll = sum(ref_enroll),
+              ARRESTS = sum_reported(ARRESTS),
+              REFERRALS = sum_reported(REFERRALS), .groups = "drop") %>%
+    le_rates()
 }
 
 # TODO improve validations
@@ -988,16 +1061,22 @@ reshape_le <- function(sch_ref, year = "21-22") {
   # Drop non COMBOKEY identifier columns
   sch_ref <- sch_ref %>% select(COMBOKEY:last_col())
   names(sch_ref) <- gsub("_IDEA_", "_", names(sch_ref))
-  # Do the same thing as above, but overwrite the reserve values with NA and keep all schools
-  sch_ref %>% select(!matches("TOT_")) %>%
+  instances <- le_instances(sch_ref)
+  # One row per school cell; reserve codes become 0 (-9) or NA (missing)
+  cells <- sch_ref %>% select(COMBOKEY, matches("SCH_DIS")) %>%
+    select(!matches("TOT_")) %>%
     select(!matches("_504_")) %>%
     select(!matches("_LEP_")) %>%
     select(!matches("_EL_")) %>%
     pivot_longer(cols = matches("SCH_DIS"), names_prefix = "SCH_",
                 names_to = c("DISAB", "REF_TYPE", "RACE", "SEX"),
                 names_sep = "_") %>%
+    left_join(instances, by = c("COMBOKEY", "DISAB", "REF_TYPE"))
+  cells$referrals <- crdc_le_value(cells$value, cells$instances)
+  log_le_reserve_codes(cells, year)
+  cells %>%
     group_by(COMBOKEY, DISAB, REF_TYPE, RACE, SEX) %>%
-    summarize(referrals = sum(crdc_sub(value), na.rm = TRUE)) -> sch_referrals
+    summarize(referrals = sum(referrals), .groups = "drop") -> sch_referrals
   # status are wide
   sch_referrals %>% pivot_wider(names_from = c(DISAB, REF_TYPE),
                                 values_from = referrals,
@@ -1015,6 +1094,48 @@ reshape_le <- function(sch_ref, year = "21-22") {
 
   return(sch_referrals)
 
+}
+
+#' A school's arrest and referral instance counts (ARRS-1, ARRS-4), long.
+#'
+#' Keyed to the cell names reshape_le() pivots: DISAB "DISCWODIS" takes the
+#' _WODIS count and "DISCWDIS" the _IDEA count, since the modeled cells with
+#' disabilities are IDEA cells. Waves that publish no instance counts give zero
+#' rows, so every cell's instance count joins as NA.
+#'
+#' @param sch_ref the Referrals and Arrests file, from COMBOKEY on.
+#' @return data frame: COMBOKEY, DISAB, REF_TYPE, instances.
+le_instances <- function(sch_ref) {
+  map <- expand.grid(REF_TYPE = c("ARR", "REF"), DISAB = c("DISCWODIS", "DISCWDIS"),
+                     stringsAsFactors = FALSE)
+  map$col <- sprintf("SCH_%sINSTANCES_%s", map$REF_TYPE,
+                     ifelse(map$DISAB == "DISCWODIS", "WODIS", "IDEA"))
+  map <- map[map$col %in% names(sch_ref), ]
+  empty <- data.frame(COMBOKEY = character(), DISAB = character(),
+                      REF_TYPE = character(), instances = numeric())
+  if (nrow(map) == 0) return(empty)
+  rows <- lapply(seq_len(nrow(map)), function(i) {
+    data.frame(COMBOKEY = sch_ref$COMBOKEY, DISAB = map$DISAB[i],
+               REF_TYPE = map$REF_TYPE[i],
+               instances = as.numeric(sch_ref[[map$col[i]]]),
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+# Log what the reserve codes in the arrest and referral cells became. Nonbinary
+# (X) cells are left out: they are dropped from the model data in every wave.
+log_le_reserve_codes <- function(cells, year) {
+  cells <- cells[cells$SEX != "X", ]
+  coded <- !is.na(cells$value) & cells$value < 0 & cells$value != -9
+  missing <- coded & is.na(cells$referrals)
+  resolved <- coded & !is.na(cells$referrals)
+  by_code <- table(cells$value[missing])
+  cli::cli_alert_info(paste0(
+    "CRDC {year} arrest/referral cells: {sum(missing)} missing-coded, left NA ",
+    "({paste(names(by_code), by_code, sep = ': ', collapse = ', ')}); ",
+    "{sum(resolved)} -3 cells read as 0 from a zero instance count, in ",
+    "{length(unique(cells$COMBOKEY[resolved]))} schools."))
 }
 
 validate_enrollments <- function(data, year) {
@@ -1209,6 +1330,34 @@ crdc_sub <- function(x) {
   # cells, which are dropped from the model data.
   x[x == -10] <- NA
   return(x)
+}
+
+#' Read one arrest or referral cell, keeping missing reports missing.
+#'
+#' Only -9 (not applicable / skipped) is a structural zero. Every other reserve
+#' code, in any wave, is missing: action plans (-5), force certification (-6),
+#' processing failures (-3), suppression (-10 to -12) and the rest.
+#'
+#' The exception is -3 in a school that reports zero instances (0 or -9) for the
+#' cell's disability group. OCR's validation rules (2023-24 Appendix Workbook,
+#' sheet G) require instances to be at least the students counted: ARRS_RC4-RC6
+#' for arrests, RC1-RC3 for referrals. Zero instances therefore means zero
+#' students, and the skip-logic failure (User's Manual 5.4.1.1) hid a zero. In
+#' 2023-24 no school without a -3 reports arrested students against zero arrest
+#' instances. Only 2023-24 publishes instance counts.
+#'
+#' @param x cell values.
+#' @param instances the school's instance count for the cell's disability group
+#'   and type, recycled to `x`; NA where the wave publishes none.
+#' @return numeric vector: counts, 0 for structural zeros, NA for missing.
+crdc_le_value <- function(x, instances = NA) {
+  instances <- rep_len(instances, length(x))
+  zero_instances <- !is.na(instances) & instances %in% c(0, -9)
+  out <- as.numeric(x)
+  out[x == -9] <- 0
+  out[x == -3 & zero_instances] <- 0
+  out[x < 0 & x != -9 & !(x == -3 & zero_instances)] <- NA
+  out
 }
 
 # 2015-16 skip and reserve codes
