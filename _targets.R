@@ -115,6 +115,7 @@ mod_control <- list(adapt_delta = 0.875, max_treedepth = 12L)
 future::plan(future.callr::callr)
 tar_source("R/funs.R")
 tar_source("R/crdc_waves.R")
+tar_source("R/crosswalk.R")
 # Read in postprocessing functions
 tar_source("R/postprocess.R")
 tar_source("R/district_dim.R")
@@ -191,13 +192,24 @@ per_year <- tar_map(
     full_crdc_data,
     left_join(schuniverse, fullref_data, by = join_by(COMBOKEY))
   ),
+  # The COMBOKEY -> NCES mapping this wave joins CCD through (R/crosswalk.R).
+  tar_target(wave_crosswalk, crosswalk_for_wave(crdc_crosswalk, year_full)),
+  tar_target(
+    ccd_match,
+    crosswalk_match_summary(full_crdc_data, ccd_sch_geo, wave_crosswalk)
+  ),
   tar_target(
     model_data,
-    intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo)
+    intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo,
+                       crosswalk = wave_crosswalk)
   )
 )
 
 list(
+  # OCR's Appendix K crosswalk, vendored from the Appendix Workbooks by
+  # data-raw/crdc_crosswalk.R.
+  tar_target(crosswalk_file, CROSSWALK_CSV, format = "file"),
+  tar_target(crdc_crosswalk, read_vendored_crosswalk(crosswalk_file)),
   per_year,
   # Render the annual report for each year (cue=never: explicit renders only).
   tar_map(
@@ -619,7 +631,8 @@ list(
   ),
   tar_target(
     district_dim,
-    build_district_dim(combined_dist_geo)
+    add_lea_parents(build_district_dim(combined_dist_geo),
+                    lea_parents(combined_model_data))
   ),
   # enrollment denominator + observed arrests per (LEAID, YEAR, RACE, SEX)
   tar_target(
