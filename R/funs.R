@@ -743,6 +743,42 @@ dist_ref_arr <- combined_data %>%
 #' @param scale_factor Factor to scale the result by (default: 1000)
 #'
 #' @return Scaled rate value
+#' Roll staged school rows up to LEA x RACE x SEX for the descriptives templates.
+#'
+#' Unlike `crdc_lea_collapse()`, it keeps every school, and `stu_enroll` stays
+#' every student. Counts sum the reporting schools; rates divide by their
+#' enrollment, `arr_enroll` / `ref_enroll`.
+descriptives_lea <- function(sch) {
+  sch |>
+    group_by(YEAR, LEA_STATE, LEAID, RACE, SEX) |>
+    summarize(ARRESTS = sum_reported(ARRESTS),
+              REFERRALS = sum_reported(REFERRALS),
+              stu_enroll = sum(stu_enroll),
+              arr_enroll = sum(arr_enroll),
+              ref_enroll = sum(ref_enroll),
+              jj_count = sum(JJ == "Yes"), .groups = "drop") |>
+    le_rates() |>
+    group_by(YEAR, LEA_STATE, LEAID) |>
+    mutate(total_enroll = sum(stu_enroll[RACE != "TOTAL" & SEX != "TOTAL"]))
+}
+
+#' Totals over the caller's grouping of `descriptives_lea()` rows.
+#'
+#' A group with no reporting LEA has NA counts and rates, not zero.
+descriptives_totals <- function(dist) {
+  dist |>
+    summarize(all_lea_count = dplyr::n_distinct(LEAID),
+              lea_any_arr = dplyr::n_distinct(LEAID[which(ARRESTS > 0)]),
+              enrollment = sum(stu_enroll),
+              arr_enroll = sum(arr_enroll),
+              ref_enroll = sum(ref_enroll),
+              arrests = sum_reported(ARRESTS),
+              referrals = sum_reported(REFERRALS)) |>
+    mutate(arrest_rate = scaled_rate(arrests, arr_enroll, scale_factor = 1000),
+           referral_rate = scaled_rate(referrals, ref_enroll, scale_factor = 1000),
+           arrest_nnh = arr_enroll / arrests)
+}
+
 scaled_rate <- function(numerator, denominator, scale_factor = 1000) {
   result <- rep(NA_real_, length(numerator))
   valid <- denominator != 0

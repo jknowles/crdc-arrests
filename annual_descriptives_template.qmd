@@ -82,17 +82,9 @@ ccd_dist_geo <- read_stage_df(sprintf("stages/crdc/ccd_dist_geo_%s.parquet", suf
 #                                 by = join_by(COMBOKEY))
 # rm(sch_referrals_long, sch_universe)
 
-dist_ref_arr <- sch_ref_arr %>%
-  group_by(YEAR,LEA_STATE, LEAID, RACE, SEX) %>%
-  summarize(ARRESTS = sum(ARRESTS),
-            REFERRALS = sum(REFERRALS),
-            stu_enroll = sum(stu_enroll),
-            jj_count = sum(JJ == "Yes")) |>
-  mutate(arrest_rate = ARRESTS / (stu_enroll / 1000),
-         referral_rate = REFERRALS / (stu_enroll / 1000)) %>%
-  group_by(YEAR, LEA_STATE, LEAID) |>
-  mutate(total_enroll = sum(stu_enroll[RACE != "TOTAL" &
-                                         SEX != "TOTAL"]))
+# Counts sum the reporting schools and rates use their enrollment (arr_enroll,
+# ref_enroll); stu_enroll stays every student. See descriptives_lea().
+dist_ref_arr <- descriptives_lea(sch_ref_arr)
 
 
 state_map <- tigris::states(cb  = TRUE, resolution = "20m") |> tigris::shift_geometry()
@@ -110,15 +102,10 @@ state_map <- tigris::states(cb  = TRUE, resolution = "20m") |> tigris::shift_geo
 dist_ref_arr |>
     ungroup() |>
     filter(RACE == "TOTAL" & SEX == "TOTAL") |>
-    summarize(
-        all_lea_count = n_distinct(LEAID),
-        lea_any_arr = n_distinct(LEAID[ARRESTS >0]),
-        enrollment = sum(stu_enroll),
-        arrests = sum(ARRESTS),
-        referrals = sum(REFERRALS)) -> nat_totals
+    descriptives_totals() -> nat_totals
 
-nat_referral_rate <- nat_totals$referrals / (nat_totals$enrollment / 1000)
-nat_arrest_rate <- nat_totals$arrests / (nat_totals$enrollment / 1000)
+nat_referral_rate <- nat_totals$referral_rate
+nat_arrest_rate <- nat_totals$arrest_rate
 nat_totals
 # FIXME: Report the rates also below as Number Needed to Harm (NNH)
 ```
@@ -130,8 +117,8 @@ reporting LEAs.
 
 There were `r pretty_count(nat_totals$enrollment)` students enrolled in the CRDC sample. Of these,
 `r pretty_count(nat_totals$referrals)` unique students were referred to law enforcement and `r pretty_count(nat_totals$arrests)`
-were arrested. This equates to a rate of `r round(nat_totals$referrals / (nat_totals$enrollment / 1000), 2)` referrals per 1,000 students and
-`r round(nat_totals$arrests / (nat_totals$enrollment / 1000), 2)` arrests
+were arrested. This equates to a rate of `r round(nat_referral_rate, 2)` referrals per 1,000 students and
+`r round(nat_arrest_rate, 2)` arrests
 per 1,000 students.
 
 
@@ -146,14 +133,7 @@ dist_ref_arr |>
     ungroup() |>
     filter(RACE == "TOTAL" & SEX == "TOTAL") |>
     group_by(LEA_STATE) |>
-    summarize(
-        all_lea_count = n_distinct(LEAID),
-        lea_any_arr = n_distinct(LEAID[ARRESTS >0]),
-        enrollment = sum(stu_enroll),
-        arrests = sum(ARRESTS),
-        referrals = sum(REFERRALS)) |>
-    mutate(arrest_rate = arrests / (enrollment / 1000)) |>
-    mutate(arrest_nnh = enrollment / arrests) -> state_totals
+    descriptives_totals() -> state_totals
 
 state_map2 <- inner_join(state_map, state_totals, by = join_by(STUSPS == LEA_STATE))
 
@@ -178,14 +158,7 @@ dist_ref_arr |>
     ungroup() |>
     filter(RACE == "TOTAL" & SEX == "TOTAL") |>
     group_by(LEA_STATE) |>
-    summarize(
-        all_lea_count = n_distinct(LEAID),
-        lea_any_arr = n_distinct(LEAID[ARRESTS >0]),
-        enrollment = sum(stu_enroll),
-        arrests = sum(ARRESTS),
-        referrals = sum(REFERRALS)) |>
-    mutate(arrest_rate = arrests / (enrollment / 1000)) |>
-    mutate(arrest_nnh = enrollment / arrests) -> state_totals
+    descriptives_totals() -> state_totals
 
 state_map2 <- inner_join(state_map, state_totals, by = join_by(STUSPS == LEA_STATE))
 
@@ -209,14 +182,7 @@ dist_ref_arr |>
     ungroup() |>
     filter(RACE == "TOTAL" & SEX == "TOTAL") |>
     group_by(LEA_STATE) |>
-    summarize(
-        all_lea_count = n_distinct(LEAID),
-        lea_any_arr = n_distinct(LEAID[ARRESTS >0]),
-        enrollment = sum(stu_enroll),
-        arrests = sum(ARRESTS),
-        referrals = sum(REFERRALS)) |>
-    mutate(arrest_rate = arrests / (enrollment / 1000)) |>
-    mutate(arrest_nnh = enrollment / arrests) -> state_totals
+    descriptives_totals() -> state_totals
 
 state_map2 <- inner_join(state_map, state_totals, by = join_by(STUSPS == LEA_STATE))
 
@@ -243,13 +209,7 @@ dist_ref_arr |>
     ungroup() |>
     filter(RACE != "TOTAL" & SEX != "TOTAL") |>
     group_by(RACE, SEX) |>
-    summarize(
-        lea_count = n_distinct(LEAID),
-        enrollment = sum(stu_enroll),
-        arrests = sum(ARRESTS),
-        referrals = sum(REFERRALS)) |>
-    mutate(arrest_rate = arrests / (enrollment / 1000),
-            referral_rate = referrals / (enrollment/1000)) -> nat_sg_totals
+    descriptives_totals() -> nat_sg_totals
 
 nat_sg_totals |>
     filter(RACE %in% c("AM", "WH", "HI", "BL"))
@@ -302,7 +262,7 @@ ggplot(nat_sg_totals |> filter(RACE %in% c("AM", "WH", "HI", "BL"))) +
               vjust = -0.25) +
   facet_wrap(~SEX) +
   civilytics::theme_civilytics(font_size = 16) +
-  labs(title = "2021-22 National Arrest Rates by Select Student Groups",
+  labs(title = paste(params$year_full, "National Arrest Rates by Select Student Groups"),
   x = "", y = "Arrests per 1,000", fill = "Race:") +
   scale_y_continuous(expand = expansion(mult = c(0, 0.1))) +
   theme(legend.position = "bottom", axis.ticks.x = element_blank())
@@ -343,12 +303,13 @@ labs <- c("0-999", "1000-9,999", "10,000-19,999","20,000+")
  dist_ref_arr %>%
    ungroup() %>%
      filter(RACE == "TOTAL" & SEX == "TOTAL") %>%
+   filter(!is.na(ARRESTS)) %>%   # LEAs that reported no arrest cell
    mutate(popcut = cut(stu_enroll,
                        breaks = thresh,
                        labels = labs,
                        include.lowest= TRUE)) %>%
    group_by(popcut) %>%
- mutate(expec_arrest = pbinom(1, stu_enroll, nat_arrest_rate/1000,
+ mutate(expec_arrest = pbinom(1, arr_enroll, nat_arrest_rate/1000,
                               lower.tail = FALSE)) %>%
    summarize(dists = n(),
              dists_w_arrests = sum(ARRESTS>0),
@@ -406,7 +367,7 @@ dist_ref_arr %>%
     filter(RACE %in% c("BL", "WH", "HI", "AM")) |>
   group_by(RACE) %>%
   arrange(RACE, desc(ARRESTS)) %>%
-  mutate(total_arr = sum(ARRESTS),
+  mutate(total_arr = sum(ARRESTS, na.rm = TRUE),
          total_pop = sum(stu_enroll)) %>%
   filter(ARRESTS > 0) %>%
   mutate(cum_sum = cumsum(ARRESTS)) %>%
