@@ -24,7 +24,8 @@ jobs:
           apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates
           host="${GITHUB_SERVER_URL#https://}"; host="${host:-gitea.civilytics.org}"
           tmpd="$(mktemp -d)"
-          git clone --depth 1 --branch "${GITHUB_REF_NAME:-main}" \
+          # On pull_request, GITHUB_REF_NAME is the PR number; GITHUB_HEAD_REF is the branch.
+          git clone --depth 1 --branch "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-main}}" \
             "https://oauth2:${REPO_TOKEN}@${host}/${GITHUB_REPOSITORY:-jared/crdc-arrests}.git" "$tmpd"
           cp -a "$tmpd/." . && rm -rf "$tmpd"
       - name: Install deps (pak auto-installs system requirements)
@@ -53,7 +54,8 @@ jobs:
           apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates
           host="${GITHUB_SERVER_URL#https://}"; host="${host:-gitea.civilytics.org}"
           tmpd="$(mktemp -d)"
-          git clone --depth 1 --branch "${GITHUB_REF_NAME:-main}" \
+          # On pull_request, GITHUB_REF_NAME is the PR number; GITHUB_HEAD_REF is the branch.
+          git clone --depth 1 --branch "${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-main}}" \
             "https://oauth2:${REPO_TOKEN}@${host}/${GITHUB_REPOSITORY:-jared/crdc-arrests}.git" "$tmpd"
           cp -a "$tmpd/." . && rm -rf "$tmpd"
       - name: Install source-time deps (pak auto-installs system requirements; NO model packages)
