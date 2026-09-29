@@ -8,4 +8,5 @@ The table below is **generated** by `compass:decide`. Do not hand-edit it.
 <!-- compass:begin decisions -->
 | # | Date | Decision | Status |
 |---|---|---|---|
+| — | — | *No decisions recorded yet.* | — |
 <!-- compass:end decisions -->
