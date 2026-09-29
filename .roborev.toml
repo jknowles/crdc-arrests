@@ -47,4 +47,5 @@ review_guidelines = '''
 - A filter or join that drops rows from CRDC or model data logs how many it dropped and why.
 - In an arrest or referral cell, only `-9` or a `-3` backed by the school's zero instance count may become 0; every rate sums reporting cells over those same cells' enrollment, and a count with no denominator (`total_referrals`) is NA unless every cell reported.
 # --- compass:end ---
+- Never run `targets::tar_make()`, `tar_make_future()`, `tar_invalidate()`, `tar_destroy()` or `tar_prune()` in a review. A build takes hours and tens of gigabytes, and every checkout of this repo links the same `_targets/objects` store, so a review build overwrites the main build's results. To check a claim against data, read the store with `tar_read()` or `tar_meta()`, and say that the store reflects the last build, which can predate the commit under review. Where a finding depends on what the commit itself does to the data, say it needs a rebuild instead of running one.
 '''
