@@ -2,3 +2,4 @@
 - [NYC missing from 2025.1 models](crdc-nyc-missing-from-models.md) — CCD join drops NYC (3620580) in every wave; crosswalk + imputation planned for 2026.1
 - [PM artifacts live in pm/](pm-vs-docs.md) — plans, journal, decisions go in pm/; docs/ is for human-facing documentation
 - [GitHub push is a release](github-push-is-release.md) — work on Gitea branches + manually merged PRs; `git push github` only when asked
+- [2021-22 arrest outliers](crdc-2122-arrest-outliers.md) — Derby KS / DeKalb IL arrests≈referrals, kept as reported; documented in #22

@@ -616,7 +616,6 @@ generate_subset_data <- function(data, race_val, sex_val) {
   if (!is.factor(subset_data$YEAR)) {
     subset_data$YEAR <- as.factor(subset_data$YEAR)
   }
-t
   # Ensure LEAID is properly formatted for random effects
   if (!is.factor(subset_data$LEAID)) {
     subset_data$LEAID <- as.factor(subset_data$LEAID)
@@ -743,6 +742,42 @@ dist_ref_arr <- combined_data %>%
 #' @param scale_factor Factor to scale the result by (default: 1000)
 #'
 #' @return Scaled rate value
+#' Roll staged school rows up to LEA x RACE x SEX for the descriptives templates.
+#'
+#' Unlike `crdc_lea_collapse()`, it keeps every school, and `stu_enroll` stays
+#' every student. Counts sum the reporting schools; rates divide by their
+#' enrollment, `arr_enroll` / `ref_enroll`.
+descriptives_lea <- function(sch) {
+  sch |>
+    group_by(YEAR, LEA_STATE, LEAID, RACE, SEX) |>
+    summarize(ARRESTS = sum_reported(ARRESTS),
+              REFERRALS = sum_reported(REFERRALS),
+              stu_enroll = sum(stu_enroll),
+              arr_enroll = sum(arr_enroll),
+              ref_enroll = sum(ref_enroll),
+              jj_count = sum(JJ == "Yes"), .groups = "drop") |>
+    le_rates() |>
+    group_by(YEAR, LEA_STATE, LEAID) |>
+    mutate(total_enroll = sum(stu_enroll[RACE != "TOTAL" & SEX != "TOTAL"]))
+}
+
+#' Totals over the caller's grouping of `descriptives_lea()` rows.
+#'
+#' A group with no reporting LEA has NA counts and rates, not zero.
+descriptives_totals <- function(dist) {
+  dist |>
+    summarize(all_lea_count = dplyr::n_distinct(LEAID),
+              lea_any_arr = dplyr::n_distinct(LEAID[which(ARRESTS > 0)]),
+              enrollment = sum(stu_enroll),
+              arr_enroll = sum(arr_enroll),
+              ref_enroll = sum(ref_enroll),
+              arrests = sum_reported(ARRESTS),
+              referrals = sum_reported(REFERRALS)) |>
+    mutate(arrest_rate = scaled_rate(arrests, arr_enroll, scale_factor = 1000),
+           referral_rate = scaled_rate(referrals, ref_enroll, scale_factor = 1000),
+           arrest_nnh = arr_enroll / arrests)
+}
+
 scaled_rate <- function(numerator, denominator, scale_factor = 1000) {
   result <- rep(NA_real_, length(numerator))
   valid <- denominator != 0
@@ -988,39 +1023,93 @@ le_totals <- function(data) {
     le_rates()
 }
 
-# TODO improve validations
-validate_le <- function(sch_referrals_long, year = "21-22") {
-  # TODO: make pipeline fail if criteria are not met
-  if (year == "21-22"){
-    all(table(sch_referrals_long$RACE, sch_referrals_long$SEX) == 98010)
-    sum(sch_referrals_long$ARRESTS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"]) == 34846
-    sum(sch_referrals_long$REFERRALS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"]) == 209353
-    sum_a <- sum(sch_referrals_long$stu_enroll[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"])
-    sum_b <- sum(sch_referrals_long$total_enroll)/24 # 24 subgroup combinations
-    sum_a == sum_b
-    sum_a <- sum(sch_referrals_long$ARRESTS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"])
-    sum_b <- sum(sch_referrals_long$total_arrests)/24 # 24 subgroup combinations
-    sum_a == sum_b
-    sum_a <- sum(sch_referrals_long$REFERRALS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"])
-    sum_b <- sum(sch_referrals_long$total_referrals)/24 # 24 subgroup combinations
-    sum_a == sum_b
-  } else if(year == "17-18") {
-    table(sch_referrals_long$RACE, sch_referrals_long$SEX)
-    # Check that we did our sums correctly
-    # These are our totals from above
-    sum(sch_referrals_long$stu_enroll[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"])
-    sum(sch_referrals_long$ARRESTS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"]) == 52300
-    sum(sch_referrals_long$REFERRALS[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"]) == 221303
-    # Enroll
-    sum_a <- sum(sch_referrals_long$stu_enroll[sch_referrals_long$RACE == "TOTAL" & sch_referrals_long$SEX == "TOTAL"])
-    sum_b <- sum(sch_referrals_long$total_enroll)/24 # 24 subgroup combinations
-    sum_a == sum_b
-
-  } else if(year == "15-16"){
-
+#' Check the long school file before it feeds the model data.
+#'
+#' Stops the pipeline, naming the failed check, when:
+#' - `balanced`: a school lacks one row for every RACE x SEX combination;
+#' - `missing_not_counted`: a missing count keeps its enrollment in the
+#'   denominator, or a denominator exceeds enrollment (decision 0001);
+#' - `totals_add_up`: summed over schools, a school's TOTAL x TOTAL row differs
+#'   from the sum of its race-by-sex cells, for counts or enrollments;
+#' - `school_total_columns`: `total_arrests`, `total_referrals` or `total_enroll`
+#'   differ from the school's TOTAL x TOTAL row;
+#' - `national_totals`: schools, arrests or referrals differ from the wave's
+#'   recorded totals.
+#'
+#' @param sch_referrals_long `fullref_data`, from `reshape_le_rate_long()`.
+#' @param year The wave, e.g. `RECENT_YEAR`. Required.
+#' @param expected One row per wave: `year`, `schools`, `arrests`, `referrals`.
+#' @return TRUE, invisibly, when every check passes.
+validate_le <- function(sch_referrals_long, year,
+                        expected = CRDC_NATIONAL_TOTALS) {
+  x <- ungroup(sch_referrals_long)
+  # `msg` is a cli template over the caller's variables.
+  fail <- function(check, msg) {
+    detail <- cli::format_inline(msg, .envir = parent.frame())
+    cli::cli_abort(c("validate_le() check {.val {check}} failed for CRDC {year}.",
+                     x = "{detail}"), call = NULL)
   }
-  return(TRUE)
+  is_cell <- x$RACE != "TOTAL" & x$SEX != "TOTAL"
+  is_tt <- x$RACE == "TOTAL" & x$SEX == "TOTAL"
+  cells <- x[is_cell, ]
+  tt <- x[is_tt, ]
+  n_schools <- dplyr::n_distinct(x$COMBOKEY)
 
+  # balanced
+  per_group <- table(x$RACE, x$SEX)
+  dupes <- anyDuplicated(x[c("COMBOKEY", "RACE", "SEX")]) > 0
+  if (dupes || any(per_group != n_schools)) {
+    fail("balanced", paste0(
+      "Expected {n_schools} school{?s} in every RACE x SEX group; ",
+      "group sizes run {min(per_group)} to {max(per_group)}",
+      if (dupes) ", with duplicated rows" else "", "."))
+  }
+
+  # missing_not_counted
+  bad_arr <- sum(is.na(x$ARRESTS) & x$arr_enroll != 0) +
+    sum(x$arr_enroll > x$stu_enroll)
+  bad_ref <- sum(is.na(x$REFERRALS) & x$ref_enroll != 0) +
+    sum(x$ref_enroll > x$stu_enroll)
+  if (bad_arr + bad_ref > 0) {
+    fail("missing_not_counted", paste0(
+      "{bad_arr} arrest and {bad_ref} referral row{?s} count enrollment ",
+      "for a missing count, or more than the rows' enrollment."))
+  }
+
+  # totals_add_up
+  for (col in c("ARRESTS", "REFERRALS", "stu_enroll", "arr_enroll", "ref_enroll")) {
+    cell_sum <- sum(cells[[col]], na.rm = TRUE)
+    tt_sum <- sum(tt[[col]], na.rm = TRUE)
+    if (!isTRUE(all.equal(cell_sum, tt_sum))) {
+      fail("totals_add_up", "{col}: cells sum to {cell_sum}, school totals to {tt_sum}.")
+    }
+  }
+
+  # school_total_columns
+  at <- match(x$COMBOKEY, tt$COMBOKEY)
+  for (pair in list(c("total_arrests", "ARRESTS"), c("total_referrals", "REFERRALS"),
+                    c("total_enroll", "stu_enroll"))) {
+    if (!identical(as.numeric(x[[pair[1]]]), as.numeric(tt[[pair[2]]][at]))) {
+      fail("school_total_columns",
+           "{pair[1]} differs from the school's TOTAL x TOTAL {pair[2]}.")
+    }
+  }
+
+  # national_totals
+  want <- expected[expected$year == year, ]
+  if (nrow(want) != 1) {
+    fail("national_totals", "There are no national totals recorded for this wave.")
+  }
+  got <- c(schools = n_schools,
+           arrests = sum(tt$ARRESTS, na.rm = TRUE),
+           referrals = sum(tt$REFERRALS, na.rm = TRUE))
+  off <- names(got)[got != unlist(want[names(got)])]
+  if (length(off)) {
+    fail("national_totals", paste0(
+      paste(sprintf("%s: %s, recorded %s", off, got[off], unlist(want[off])),
+            collapse = "; "), "."))
+  }
+  invisible(TRUE)
 }
 
 incomplete_referrals <- function(sch_ref, year){

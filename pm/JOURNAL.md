@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-09-29 · data · 2026.1 prep built; QA tables up for review in #20
+
+**Why:** `validate_le()` asserted nothing and the descriptives printed NA after #9, so both had to work before the QA could be trusted. Derby (KS) and DeKalb (IL) report about 2,100 arrests in 2021-22, equal to their referrals, and those values are in the pooled sample; Jared decides before the euler run.
+**Obligates:** Jared reviews `data/qa/` and merges #20; the euler transfer moved to #11; #21 (BIE, DoDEA and territory LEAs have no state).
+**Refs:** #10, #20, f6f4b97, d8ea213, 18330fa, dd092ee, 8a612b8, decision 0001 (`pm/decisions/0001-reserve-codes-in-crdc-arrest-and-referral-cells.md`)
+
 ## 2026-09-29 · data · Missing CRDC reports no longer count as zero arrests
 
 **Why:** schools under action plans or force certification counted as schools with no arrests, including all of NYC in 2015-16 and 2017-18. Checking the plan against the data showed that a 2023-24 `-3` is usually a hidden zero, which the school's own instance count settles.
