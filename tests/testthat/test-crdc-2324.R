@@ -2,18 +2,20 @@
 
 # --- wave registry -----------------------------------------------------------
 
-test_that("crdc_waves() lists 2023-24 with its CCD year and canonical paths", {
+test_that("crdc_waves() lists every wave with its target name and CCD year", {
   w <- crdc_waves()
-  expect_true("23-24" %in% w$year)
-  row <- w[w$year == "23-24", ]
-  expect_equal(row$year_full, "2023-24")
-  expect_equal(row$target_name, "y2324")
-  expect_equal(row$ccd_year, 2023)
-  for (i in seq_len(nrow(w))) {
-    exp <- crdc_expected_paths(w$year_full[i], dest_dir = "tmp/data")
-    expect_equal(w$enrollment_path[i], exp$enrollment_path, info = w$year[i])
-    expect_equal(w$le_path[i], exp$le_path, info = w$year[i])
-  }
+  expect_equal(w$year, c("23-24", "21-22", "17-18", "15-16"))
+  expect_equal(w$target_name, c("y2324", "y2122", "y1718", "y1516"))
+  expect_equal(w$ccd_year, c(2023, 2021, 2017, 2015))
+  expect_equal(w$enrollment_path[w$year == "23-24"],
+               "tmp/data/2023-24-crdc-data/SCH/Enrollment.csv")
+})
+
+test_that("staged object names cover every object for every wave", {
+  nm <- crdc_stage_names()
+  expect_length(nm, length(CRDC_STAGE_OBJECTS) * nrow(crdc_waves()))
+  expect_true(all(c("model_data_y2324", "ccd_dist_geo_y1516") %in% nm))
+  expect_false(anyDuplicated(nm) > 0)
 })
 
 test_that("RECENT_YEAR is a listed wave and the most recent one", {
@@ -70,6 +72,24 @@ test_that("read_crdc_csv maps the 2023-24 SCH_JUST flag to JJ", {
   expect_identical(d$JJ, "Yes")
 })
 
+test_that("2015-16 IDs read as character still build 12-character COMBOKEYs", {
+  skip_if_not_installed("tidyr")
+  skip_if_not_installed("stringr")
+  suppressPackageStartupMessages(library(dplyr))
+  # The 2015-16 file stores IDs without leading zeros; read.csv used to parse
+  # them as integers, read_crdc_csv keeps them as text.
+  path <- write_csv_lines(c(
+    'LEA_STATE,LEAID,LEA_NAME,SCHID,SCH_NAME,COMBOKEY,JJ,SCH_ENR_BL_M,SCH_ENR_BL_F',
+    'AL,100005,Albertville City,870,Albertville Middle,10000500870,No,4,5'))
+  d <- read_crdc_csv(path)
+  expect_identical(d$LEAID, "100005")
+  out <- suppressMessages(sch_denom_enroll(d, year = "15-16"))
+  expect_equal(unique(out$COMBOKEY), "010000500870")
+  sch <- get_crdc_sch_data(d, year = "15-16")
+  expect_equal(sch$LEAID, "0100005")
+  expect_equal(sch$COMBOKEY, "010000500870")
+})
+
 test_that("read_crdc_csv leaves an older file with JJ unchanged", {
   path <- write_csv_lines(c(
     'LEAID,SCHID,COMBOKEY,JJ',
@@ -90,6 +110,12 @@ test_that("the 2023-24 reserve-code dictionary follows the 2023-24 manual", {
                  "Data are Indeterminable", "Not Applicable / Skipped",
                  "Suppressed (EO 14168)", "Suppressed for Data Quality",
                  "Missing DIND skip logic", "Not Missing"))
+})
+
+test_that("crdc_missing_code_for keeps the dictionaries the older waves used", {
+  expect_identical(crdc_missing_code_for("21-22"), crdc_missing_code_2122)
+  expect_identical(crdc_missing_code_for("17-18"), crdc_missing_code)
+  expect_identical(crdc_missing_code_for("15-16"), crdc_missing_code_1516)
 })
 
 test_that("crdc_missing_code_for fails on a wave it has no dictionary for", {
@@ -160,14 +186,19 @@ test_that("reshape_le reads 2023-24 skipped arrest cells as zero, never negative
 test_that("canonical_lea_names takes each LEA's name from its latest wave", {
   suppressPackageStartupMessages(library(dplyr))
   d <- data.frame(
-    LEAID    = c("A", "A", "A", "B", "C"),
-    LEA_NAME = c("Old A", "Mid A", "New A", "Only 23-24 B", "Only 15-16 C"),
-    YEAR     = c("15-16", "21-22", "23-24", "23-24", "15-16"),
+    LEAID    = c("A", "A", "A", "B", "C", "D", "D", "E"),
+    LEA_NAME = c("Old A", "Mid A", "New A", "Only 23-24 B", "Only 15-16 C",
+                 "Named D", "", "Named E"),
+    YEAR     = c("15-16", "21-22", "23-24", "23-24", "15-16",
+                 "21-22", "23-24", "21-22"),
     stringsAsFactors = FALSE)
+  d <- rbind(d, data.frame(LEAID = "E", LEA_NAME = NA, YEAR = "23-24"))
   out <- canonical_lea_names(d)
   got <- stats::setNames(out$last_name, out$LEAID)
   expect_equal(got[["A"]], "New A")
   expect_equal(got[["B"]], "Only 23-24 B")
   expect_equal(got[["C"]], "Only 15-16 C")
-  expect_equal(nrow(out), 3)
+  expect_equal(got[["D"]], "Named D")  # a blank later name does not win
+  expect_equal(got[["E"]], "Named E")  # nor does a missing one
+  expect_equal(nrow(out), 5)
 })

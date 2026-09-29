@@ -673,8 +673,7 @@ list(
   ),
   tar_combine(
     stage_crdc,
-    per_year[c("full_crdc_data", "model_data", "popcounts", "schenrollraw",
-               "lerefs", "ccd_sch_geo", "ccd_dist_geo")],
+    per_year[CRDC_STAGE_OBJECTS],
     command = stage_crdc_artifacts(list(!!!.x), dir = "export/stages"),
     format = "file"
   ),

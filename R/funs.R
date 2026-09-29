@@ -675,15 +675,17 @@ generate_demographic_data <- function(data) {
   return(subset_data)
 }
 
-#' One name per LEA, taken from the latest wave the LEA appears in.
+#' One name per LEA, taken from the latest wave that gives the LEA a name.
 #'
-#' Wave labels ("15-16" ... "23-24") sort chronologically as strings.
+#' Wave labels sort chronologically as strings from "15-16" through "98-99".
+#' A blank or missing name in a later wave does not replace an earlier one.
 #'
 #' @param data data frame with LEAID, LEA_NAME and YEAR.
-#' @return data frame with LEAID and last_name, one row per LEAID.
+#' @return data frame with LEAID and last_name, one row per named LEAID.
 canonical_lea_names <- function(data) {
   data |>
     distinct(LEAID, LEA_NAME, YEAR) |>
+    filter(!is.na(LEA_NAME), nzchar(trimws(LEA_NAME))) |>
     arrange(LEAID, desc(YEAR)) |>
     distinct(LEAID, .keep_all = TRUE) |>
     select(LEAID, last_name = LEA_NAME)

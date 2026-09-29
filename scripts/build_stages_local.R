@@ -45,11 +45,7 @@ build_inputs <- function() {
 
 build_crdc <- function() {
   message(">> crdc")
-  # Same objects, in the same order, as the stage_crdc target in _targets.R.
-  objects <- c("full_crdc_data", "model_data", "popcounts", "schenrollraw",
-               "lerefs", "ccd_sch_geo", "ccd_dist_geo")
-  nm <- as.vector(outer(crdc_waves()$target_name, objects,
-                        function(y, o) paste(o, y, sep = "_")))
+  nm <- crdc_stage_names()  # the same objects the stage_crdc target writes
   for (n in nm) {                       # read+write one at a time (low memory)
     x <- tar_read_raw(n)
     stage_crdc_artifacts(stats::setNames(list(x), n), dir = DIR)

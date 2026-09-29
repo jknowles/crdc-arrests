@@ -1,6 +1,6 @@
 test_that("crdc_expected_paths matches the canonical _targets.R contract", {
-  # Canonical paths copied verbatim from _targets.R `crdc_data`. Keep in sync:
-  # this test fails loudly if the download helper ever drifts from the pipeline.
+  # The literal path contract. crdc_waves(), which _targets.R maps over, builds
+  # its paths from crdc_expected_paths(), so this test pins what the pipeline reads.
   expected <- list(
     "2023-24" = list(
       enrollment_path = "tmp/data/2023-24-crdc-data/SCH/Enrollment.csv",

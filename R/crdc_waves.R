@@ -6,6 +6,18 @@
 #' the YEAR stamped on draws from models fit without a YEAR term (m1/m2).
 RECENT_YEAR <- "23-24"
 
+#' Per-year objects written to export/stages/crdc/, one parquet per object and
+#' wave. Shared by the stage_crdc target and scripts/build_stages_local.R so
+#' the two cannot drift apart.
+CRDC_STAGE_OBJECTS <- c("full_crdc_data", "model_data", "popcounts", "schenrollraw",
+                        "lerefs", "ccd_sch_geo", "ccd_dist_geo")
+
+#' Target names of the staged per-year objects, e.g. "model_data_y2324".
+crdc_stage_names <- function(waves = crdc_waves()) {
+  as.vector(outer(waves$target_name, CRDC_STAGE_OBJECTS,
+                  function(y, o) paste(o, y, sep = "_")))
+}
+
 #' One row per CRDC wave, newest first.
 #'
 #' @param dest_dir root the raw CSVs are extracted under (default "tmp/data").
