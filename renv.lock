@@ -1037,38 +1037,6 @@
       "Maintainer": "Gábor Csárdi <csardi.gabor@gmail.com>",
       "Repository": "RSPM"
     },
-    "cellranger": {
-      "Package": "cellranger",
-      "Version": "1.1.0",
-      "Source": "Repository",
-      "Priority": null,
-      "Depends": [
-        "R (>= 3.0.0)"
-      ],
-      "Imports": [
-        "rematch",
-        "tibble"
-      ],
-      "LinkingTo": [
-        null
-      ],
-      "Suggests": [
-        "covr",
-        "testthat (>= 1.0.0)",
-        "knitr",
-        "rmarkdown"
-      ],
-      "Enhances": [
-        null
-      ],
-      "License": "MIT + file LICENSE",
-      "License_is_FOSS": null,
-      "License_restricts_use": null,
-      "OS_type": null,
-      "NeedsCompilation": "no",
-      "Repository": "CRAN",
-      "Type": "source"
-    },
     "checkmate": {
       "Package": "checkmate",
       "Version": "2.3.4",
@@ -5286,70 +5254,6 @@
       "Author": "Hadley Wickham [aut], Jim Hester [aut], Romain Francois [ctb], Jennifer Bryan [aut, cre] (ORCID: <https://orcid.org/0000-0002-6983-2759>), Shelby Bearrows [ctb], Posit Software, PBC [cph, fnd] (ROR: <https://ror.org/03wc8by49>), https://github.com/mandreyel/ [cph] (mio library), Jukka Jylänki [ctb, cph] (grisu3 implementation), Mikkel Jørgensen [ctb, cph] (grisu3 implementation)",
       "Maintainer": "Jennifer Bryan <jenny@posit.co>",
       "Repository": "CRAN"
-    },
-    "readxl": {
-      "Package": "readxl",
-      "Version": "1.5.0.1",
-      "Source": "Repository",
-      "Priority": null,
-      "Depends": [
-        "R (>= 4.1)"
-      ],
-      "Imports": [
-        "cellranger",
-        "tibble (>= 2.0.1)",
-        "utils"
-      ],
-      "LinkingTo": [
-        "cpp11 (>= 0.5.5)",
-        "progress"
-      ],
-      "Suggests": [
-        "covr",
-        "knitr",
-        "rmarkdown",
-        "testthat (>= 3.1.6)",
-        "withr"
-      ],
-      "Enhances": [
-        null
-      ],
-      "License": "MIT + file LICENSE",
-      "License_is_FOSS": null,
-      "License_restricts_use": null,
-      "OS_type": null,
-      "NeedsCompilation": "yes",
-      "Repository": "CRAN",
-      "Type": "source"
-    },
-    "rematch": {
-      "Package": "rematch",
-      "Version": "2.0.0",
-      "Source": "Repository",
-      "Priority": null,
-      "Depends": [
-        null
-      ],
-      "Imports": [
-        null
-      ],
-      "LinkingTo": [
-        null
-      ],
-      "Suggests": [
-        "covr",
-        "testthat"
-      ],
-      "Enhances": [
-        null
-      ],
-      "License": "MIT + file LICENSE",
-      "License_is_FOSS": null,
-      "License_restricts_use": null,
-      "OS_type": null,
-      "NeedsCompilation": "no",
-      "Repository": "CRAN",
-      "Type": "source"
     },
     "renv": {
       "Package": "renv",

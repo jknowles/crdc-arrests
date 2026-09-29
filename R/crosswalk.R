@@ -6,8 +6,16 @@
 # district LEAIDs, so a direct join drops every NYC school. OCR publishes a
 # COMBOKEY -> NCES crosswalk as Appendix K of each wave's Appendix Workbook
 # (2021-22 and 2023-24); every CRDC-to-CCD join goes through it.
+#
+# The pipeline reads a vendored copy, data/crdc_ncessch_crosswalk.csv, holding
+# only the rows that change the join. data-raw/crdc_crosswalk.R rebuilds it
+# from the workbooks; data/crdc_ncessch_crosswalk_sources.csv records their
+# SHA-256 hashes.
+#
+# Only NYC schools change LEA. About 200-290 other schools per wave match a CCD
+# school in a different LEA and keep their CRDC LEAID, as they always have.
 
-CROSSWALK_SHEET <- "K. CRDC and EDFacts Crosswalk"
+CROSSWALK_CSV <- "data/crdc_ncessch_crosswalk.csv"
 
 #' CRDC's single LEAID for New York City. Its schools are modeled under their
 #' CCD geographic districts and aggregated back to this ID for citywide figures.
@@ -22,27 +30,27 @@ pad12 <- function(x) {
   x
 }
 
-#' Read the Appendix K crosswalk from one Appendix Workbook.
+#' Read the vendored crosswalk.
 #'
-#' @param path path to the wave's Appendix Workbook (.xlsx).
-#' @param year_full wave, e.g. "2023-24"; selects the "NCES SCH <year>" column.
-#' @return data frame: COMBOKEY, ncessch (NA where OCR found no match),
-#'   match_step, source_year.
-read_crdc_crosswalk <- function(path, year_full) {
-  x <- readxl::read_excel(path, sheet = CROSSWALK_SHEET, col_types = "text")
-  id_col <- paste("NCES SCH", year_full)
-  missing <- setdiff(c("COMBOKEY", id_col, "Matching Step"), names(x))
-  if (length(missing)) {
-    stop("Appendix K in ", path, " lacks column(s): ", paste(missing, collapse = ", "))
+#' @param path data/crdc_ncessch_crosswalk.csv.
+#' @return data frame: COMBOKEY, ncessch, source_year, match_step, comment,
+#'   shared_ncessch (TRUE where several CRDC schools map to that NCES ID).
+read_vendored_crosswalk <- function(path = CROSSWALK_CSV) {
+  x <- utils::read.csv(path, colClasses = "character", na.strings = "")
+  need <- c("COMBOKEY", "ncessch", "source_year", "shared_ncessch")
+  if (length(setdiff(need, names(x)))) {
+    stop(path, " lacks column(s): ", paste(setdiff(need, names(x)), collapse = ", "))
   }
-  data.frame(COMBOKEY = x$COMBOKEY, ncessch = x[[id_col]],
-             match_step = x[["Matching Step"]], source_year = year_full,
-             stringsAsFactors = FALSE)
+  if (any(nchar(x$COMBOKEY) != 12 | nchar(x$ncessch) != 12, na.rm = TRUE)) {
+    stop(path, " has school IDs that are not 12 characters.")
+  }
+  x$shared_ncessch <- as.logical(x$shared_ncessch)
+  x
 }
 
 #' Stack per-wave crosswalks, keeping only rows OCR matched to an NCES school.
 #'
-#' @param crosswalks list of data frames from read_crdc_crosswalk().
+#' @param crosswalks list of per-wave data frames (data-raw/crdc_crosswalk.R).
 #' @return data frame: COMBOKEY, ncessch (12-character), match_step, source_year.
 build_crosswalk <- function(crosswalks) {
   xw <- do.call(rbind, crosswalks)
@@ -51,12 +59,6 @@ build_crosswalk <- function(crosswalks) {
   xw$COMBOKEY <- pad12(xw$COMBOKEY)
   rownames(xw) <- NULL
   xw
-}
-
-#' Read and stack the crosswalks from several Appendix Workbooks.
-read_crdc_crosswalks <- function(paths, years_full) {
-  stopifnot(length(paths) == length(years_full))
-  build_crosswalk(Map(read_crdc_crosswalk, paths, years_full))
 }
 
 #' The COMBOKEY -> NCES mapping to use for one wave.
@@ -81,25 +83,42 @@ ccd_school_key <- function(ccd) {
 }
 
 # The NCES school ID each CRDC school joins CCD on.
-crdc_ncessch <- function(combokey, crosswalk) {
-  dplyr::coalesce(crosswalk$ncessch[match(combokey, crosswalk$COMBOKEY)], combokey)
+#
+# A crosswalk mapping is used only where it leads to a CCD school; otherwise
+# the school keeps its own COMBOKEY, so a later wave's mapping can never cost an
+# earlier wave a school that matched directly. A mapping onto an NCES ID that
+# another CRDC school in the same wave holds as its own COMBOKEY is also
+# skipped: that is a separate program (Head Start, pre-K) filed against its
+# host school, and joining it would give it the host's grade span.
+crdc_ncessch <- function(combokey, crosswalk, ccd_keys) {
+  mapped <- crosswalk$ncessch[match(combokey, crosswalk$COMBOKEY)]
+  use_map <- !is.na(mapped) & mapped %in% ccd_keys & !(mapped %in% combokey)
+  ifelse(use_map, mapped, combokey)
+}
+
+# Crosswalk mappings skipped because another CRDC school holds the target ID.
+crdc_sibling_mappings <- function(combokey, crosswalk) {
+  mapped <- crosswalk$ncessch[match(combokey, crosswalk$COMBOKEY)]
+  !is.na(mapped) & mapped %in% combokey
 }
 
 #' How many schools in one wave join CCD, and by which route.
 #'
 #' @return one-row data frame: year, schools, matched_direct,
-#'   recovered_by_crosswalk, unmatched, nyc_schools, nyc_matched. Counts are
-#'   distinct schools.
+#'   recovered_by_crosswalk, skipped_sibling, unmatched, nyc_schools,
+#'   nyc_matched. Counts are distinct schools.
 crosswalk_match_summary <- function(crdc, ccd, crosswalk) {
   sch <- dplyr::distinct(crdc, COMBOKEY, LEAID)
-  key <- crdc_ncessch(sch$COMBOKEY, crosswalk)
-  matched <- key %in% ccd_school_key(ccd)
+  ccd_keys <- ccd_school_key(ccd)
+  key <- crdc_ncessch(sch$COMBOKEY, crosswalk, ccd_keys)
+  matched <- key %in% ccd_keys
   nyc <- sch$LEAID == NYC_CRDC_LEAID
   data.frame(
     year = if ("YEAR" %in% names(crdc)) paste(unique(crdc$YEAR), collapse = ",") else NA_character_,
     schools = nrow(sch),
     matched_direct = sum(matched & key == sch$COMBOKEY),
     recovered_by_crosswalk = sum(matched & key != sch$COMBOKEY),
+    skipped_sibling = sum(crdc_sibling_mappings(sch$COMBOKEY, crosswalk)),
     unmatched = sum(!matched),
     nyc_schools = sum(nyc),
     nyc_matched = sum(nyc & matched),
@@ -122,19 +141,21 @@ intersect_crdc_ccd <- function(crdc, ccd, crosswalk) {
   s <- crosswalk_match_summary(crdc, ccd, crosswalk)
   cli::cli_alert_info(paste0(
     "CRDC {s$year} to CCD: {s$schools} schools; {s$matched_direct} matched directly, ",
-    "{s$recovered_by_crosswalk} through the crosswalk, {s$unmatched} dropped unmatched. ",
+    "{s$recovered_by_crosswalk} through the crosswalk, {s$unmatched} dropped unmatched ",
+    "({s$skipped_sibling} programs filed against another school's ID). ",
     "NYC: {s$nyc_matched} of {s$nyc_schools}."))
 
   ccd <- data.frame(
     NCESSCH = ccd_school_key(ccd),
-    ccd_leaid = formatC(as.integer(ccd$leaid), width = 7, flag = "0"),
+    ccd_leaid = ifelse(is.na(ccd$leaid), NA_character_,
+                       formatC(as.integer(ccd$leaid), width = 7, flag = "0")),
     ccd_lea_name = as.character(ccd$lea_name),
     highest_grade_offered = ccd$highest_grade_offered,
     lowest_grade_offered = ccd$lowest_grade_offered,
     latitude = ccd$latitude, longitude = ccd$longitude,
     enrollment = ccd$enrollment,
     stringsAsFactors = FALSE)
-  crdc$NCESSCH <- crdc_ncessch(crdc$COMBOKEY, crosswalk)
+  crdc$NCESSCH <- crdc_ncessch(crdc$COMBOKEY, crosswalk, ccd$NCESSCH)
   out <- dplyr::inner_join(crdc, ccd, by = "NCESSCH")
   assign_nyc_districts(out)
 }
@@ -144,6 +165,10 @@ assign_nyc_districts <- function(df) {
   df$crdc_leaid <- df$LEAID
   df$crdc_lea_name <- df$LEA_NAME
   nyc <- df$LEAID == NYC_CRDC_LEAID
+  bad <- nyc & !grepl("^[0-9]{7}$", df$ccd_leaid)
+  if (any(bad)) {
+    stop(sum(bad), " NYC row(s) matched a CCD school with no valid 7-digit LEAID.")
+  }
   df$LEAID[nyc] <- df$ccd_leaid[nyc]
   df$LEA_NAME[nyc] <- df$ccd_lea_name[nyc]
   df$ccd_leaid <- NULL

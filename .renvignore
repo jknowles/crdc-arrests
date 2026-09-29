@@ -14,3 +14,4 @@ inst/
 # in scope: their render-only deps (magick, tigris, flextable, ggdist, ...)
 # belong in renv.lock so anyone can rebuild the published artifacts. Discovery
 # is therefore enabled for all in-scope docs (no *.qmd exclusion).
+data-raw/

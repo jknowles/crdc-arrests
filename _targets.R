@@ -134,8 +134,6 @@ tar_source("R/paper_figures.R")
 # from the per_year map over this table, so adding a wave is one edit there.
 crdc_data <- crdc_waves()
 stopifnot(RECENT_YEAR %in% crdc_data$year)
-# Waves whose Appendix Workbook carries the COMBOKEY -> NCES crosswalk.
-crosswalk_sources <- crdc_data[!is.na(crdc_data$workbook_path), ]
 
 # Define the targets pipeline
 # The pipeline proceeds in two stages, the first stage processes the CRDC data
@@ -208,12 +206,10 @@ per_year <- tar_map(
 )
 
 list(
-  # OCR's Appendix K crosswalk, stacked across the waves that publish one.
-  tar_target(crosswalk_workbooks, crosswalk_sources$workbook_path, format = "file"),
-  tar_target(
-    crdc_crosswalk,
-    read_crdc_crosswalks(crosswalk_workbooks, crosswalk_sources$year_full)
-  ),
+  # OCR's Appendix K crosswalk, vendored from the Appendix Workbooks by
+  # data-raw/crdc_crosswalk.R.
+  tar_target(crosswalk_file, CROSSWALK_CSV, format = "file"),
+  tar_target(crdc_crosswalk, read_vendored_crosswalk(crosswalk_file)),
   per_year,
   # Render the annual report for each year (cue=never: explicit renders only).
   tar_map(

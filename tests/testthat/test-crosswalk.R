@@ -134,15 +134,81 @@ test_that("add_lea_parents creates the aggregate row when CCD lacks it", {
   expect_equal(agg$enrollment, 500L)
 })
 
-test_that("read_crdc_crosswalk reads Appendix K from the real 2023-24 workbook", {
-  skip_if_not_installed("readxl")
-  path <- file.path("..", "..", "tmp", "data", "2023-24-crdc-data",
-                    "2023-24 Appendix Workbook.xlsx")
-  skip_if_not(file.exists(path), "2023-24 Appendix Workbook not staged in tmp/data")
-  x <- read_crdc_crosswalk(path, "2023-24")
-  expect_equal(nrow(x), 97094)
-  expect_true(all(nchar(stats::na.omit(x$ncessch)) == 12))
-  expect_equal(sum(x$COMBOKEY != x$ncessch, na.rm = TRUE), 1532)
+vendored_csv <- function() file.path("..", "..", "data", "crdc_ncessch_crosswalk.csv")
+
+test_that("the vendored crosswalk holds the remapped rows from both workbooks", {
+  x <- read_vendored_crosswalk(vendored_csv())
+  expect_equal(sum(x$source_year == "2023-24"), 1532)
+  expect_equal(sum(x$source_year == "2021-22"), 1746)
+  expect_true(all(x$COMBOKEY != x$ncessch))
+  expect_false(anyNA(x$ncessch))
+  expect_true(is.logical(x$shared_ncessch))
+  expect_equal(sum(x$shared_ncessch), 189)  # all in 2021-22
+})
+
+test_that("every NYC school in the 2023-24 crosswalk maps one-to-one", {
+  x <- read_vendored_crosswalk(vendored_csv())
+  nyc <- x[x$source_year == "2023-24" & substr(x$COMBOKEY, 1, 7) == NYC_CRDC_LEAID, ]
+  expect_equal(nrow(nyc), 1532)
+  expect_false(any(nyc$shared_ncessch))
+})
+
+test_that("the sources file records each workbook's hash", {
+  src <- utils::read.csv(file.path("..", "..", "data", "crdc_ncessch_crosswalk_sources.csv"),
+                         colClasses = "character")
+  expect_setequal(src$source_year, c("2023-24", "2021-22"))
+  expect_true(all(grepl("^[0-9a-f]{64}$", src$sha256)))
+})
+
+test_that("a program filed against another school's ID keeps its own ID", {
+  suppressPackageStartupMessages(library(dplyr))
+  # T.G. Barr Head Start (099998) maps onto T G Barr Elementary (000582), which
+  # CRDC also reports as itself. Joining the Head Start record would give it the
+  # elementary school's grade span.
+  crdc <- data.frame(YEAR = "21-22", COMBOKEY = c("040708099998", "040708000582"),
+                     LEAID = "0407080", LEA_NAME = "Phoenix Elementary", ARRESTS = 0)
+  ccd <- data.frame(ncessch_num = 40708000582, leaid = 407080, lea_name = "Phoenix Elementary",
+                    highest_grade_offered = 8, lowest_grade_offered = 0,
+                    latitude = 33.4, longitude = -112, enrollment = 600)
+  xw <- data.frame(COMBOKEY = "040708099998", ncessch = "040708000582")
+  out <- suppressMessages(intersect_crdc_ccd(crdc, ccd, xw))
+  expect_equal(out$COMBOKEY, "040708000582")
+  s <- crosswalk_match_summary(crdc, ccd, xw)
+  expect_equal(s$skipped_sibling, 1)
+  expect_equal(s$unmatched, 1)
+})
+
+test_that("NYC schools CCD combines both keep the match", {
+  suppressPackageStartupMessages(library(dplyr))
+  crdc <- data.frame(YEAR = "21-22", COMBOKEY = c("362058000201", "362058000202"),
+                     LEAID = NYC_CRDC_LEAID, LEA_NAME = "NEW YORK CITY PUBLIC SCHOOLS", ARRESTS = 0)
+  ccd <- data.frame(ncessch_num = 360007700201, leaid = 3600077,
+                    lea_name = "NEW YORK CITY GEOGRAPHIC DISTRICT # 2",
+                    highest_grade_offered = 12, lowest_grade_offered = 9,
+                    latitude = 40.7, longitude = -74, enrollment = 900)
+  xw <- data.frame(COMBOKEY = c("362058000201", "362058000202"),
+                   ncessch = c("360007700201", "360007700201"))
+  out <- suppressMessages(intersect_crdc_ccd(crdc, ccd, xw))
+  expect_setequal(out$COMBOKEY, c("362058000201", "362058000202"))
+  expect_true(all(out$LEAID == "3600077"))
+})
+
+test_that("a mapping CCD lacks never costs a school its direct match", {
+  suppressPackageStartupMessages(library(dplyr))
+  crdc <- data.frame(YEAR = "15-16", COMBOKEY = "010000200870", LEAID = "0100002",
+                     LEA_NAME = "Albertville City", ARRESTS = 0)
+  # A later wave's crosswalk points at a successor ID this wave's CCD lacks.
+  xw <- data.frame(COMBOKEY = "010000200870", ncessch = "010000299999")
+  out <- suppressMessages(intersect_crdc_ccd(crdc, ccd_fixture(), xw))
+  expect_equal(out$NCESSCH, "010000200870")
+})
+
+test_that("an NYC school whose CCD match has no valid LEAID stops the build", {
+  suppressPackageStartupMessages(library(dplyr))
+  ccd <- ccd_fixture(); ccd$leaid[1] <- NA
+  xw <- data.frame(COMBOKEY = "362058000116", ncessch = "360007700116")
+  expect_error(suppressMessages(intersect_crdc_ccd(crdc_fixture(), ccd, xw)),
+               "no valid 7-digit LEAID")
 })
 
 test_that("crdc_waves() lists the Appendix Workbook for waves with a crosswalk", {
