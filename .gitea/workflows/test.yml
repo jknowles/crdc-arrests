@@ -31,7 +31,9 @@ jobs:
       - name: Install deps (pak auto-installs system requirements)
         run: |
           Rscript -e 'install.packages("pak", repos = sprintf("https://r-lib.github.io/p/pak/stable/%s/%s/%s", .Platform$pkgType, R.version$os, R.version$arch))'
-          Rscript -e 'pak::pak(c("testthat","DBI","duckdb","plumber","jsonlite","httr2","callr","dplyr"))'
+          # tidyr and stringr: R/funs.R's CRDC reshaping uses them. Without tidyr,
+          # testthat skips every reshape test ("{tidyr} is not installed").
+          Rscript -e 'pak::pak(c("testthat","DBI","duckdb","plumber","jsonlite","httr2","callr","dplyr","tidyr","stringr"))'
       - name: Data-layer tests
         run: Rscript -e 'q(status = sum(as.data.frame(testthat::test_dir("tests/testthat"))$failed))'
       - name: API tests
