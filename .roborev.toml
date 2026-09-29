@@ -38,12 +38,13 @@ review_guidelines = '''
 - Do not call `library()` inside package or module files; attach packages in scripts and
   test helpers only.
 - Namespace-qualify calls into other packages (`stats::sd`) in code that is sourced.
-- CRDC reserve codes go through crdc_sub() / crdc_sub_1516(). Only -9 (not applicable/skipped) may become 0; -3, -5, -6, -7, -11 and -13 are missing and must stay NA -- flag any sum(..., na.rm = TRUE) or na_zero() that would turn them into zero arrests or referrals.
+- Arrest and referral cells go through crdc_le_value(). Only -9 (not applicable/skipped) may become 0, plus a 2023-24 -3 where the school reports zero instances for that group; every other reserve code stays NA -- flag any sum(..., na.rm = TRUE), na_zero() or crdc_sub() that would turn a missing cell into zero arrests or referrals, and any aggregate whose denominator counts students in cells that did not report.
 - The recent-year sample comes from the single RECENT_YEAR constant. Flag any hard-coded wave string ("21-22", "23-24") or per-year list outside the crdc_data tibble in _targets.R.
 - CRDC-to-CCD joins go through the Appendix K crosswalk (R/crosswalk.R). A direct COMBOKEY = ncessch join silently drops New York City's schools.
 - Aggregates across districts or states, including the NYC citywide total, are computed draw-wise before summarizing. Never sum medians or interval bounds.
 - Any change that alters published numbers needs a new data_release; never reuse or move an existing release tag, and every API response carries meta.data_release.
 - Quarto documents read published artifacts through crdc_path(), never tar_read(), tar_load() or the local DuckDB.
 - A filter or join that drops rows from CRDC or model data logs how many it dropped and why.
+- In an arrest or referral cell, only `-9` or a `-3` backed by the school's zero instance count may become 0; every rate sums reporting cells over those same cells' enrollment, and a count with no denominator (`total_referrals`) is NA unless every cell reported.
 # --- compass:end ---
 '''
