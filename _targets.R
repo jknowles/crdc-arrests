@@ -115,6 +115,7 @@ mod_control <- list(adapt_delta = 0.875, max_treedepth = 12L)
 future::plan(future.callr::callr)
 tar_source("R/funs.R")
 tar_source("R/crdc_waves.R")
+tar_source("R/crosswalk.R")
 # Read in postprocessing functions
 tar_source("R/postprocess.R")
 tar_source("R/district_dim.R")
@@ -133,6 +134,8 @@ tar_source("R/paper_figures.R")
 # from the per_year map over this table, so adding a wave is one edit there.
 crdc_data <- crdc_waves()
 stopifnot(RECENT_YEAR %in% crdc_data$year)
+# Waves whose Appendix Workbook carries the COMBOKEY -> NCES crosswalk.
+crosswalk_sources <- crdc_data[!is.na(crdc_data$workbook_path), ]
 
 # Define the targets pipeline
 # The pipeline proceeds in two stages, the first stage processes the CRDC data
@@ -191,13 +194,26 @@ per_year <- tar_map(
     full_crdc_data,
     left_join(schuniverse, fullref_data, by = join_by(COMBOKEY))
   ),
+  # The COMBOKEY -> NCES mapping this wave joins CCD through (R/crosswalk.R).
+  tar_target(wave_crosswalk, crosswalk_for_wave(crdc_crosswalk, year_full)),
+  tar_target(
+    ccd_match,
+    crosswalk_match_summary(full_crdc_data, ccd_sch_geo, wave_crosswalk)
+  ),
   tar_target(
     model_data,
-    intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo)
+    intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo,
+                       crosswalk = wave_crosswalk)
   )
 )
 
 list(
+  # OCR's Appendix K crosswalk, stacked across the waves that publish one.
+  tar_target(crosswalk_workbooks, crosswalk_sources$workbook_path, format = "file"),
+  tar_target(
+    crdc_crosswalk,
+    read_crdc_crosswalks(crosswalk_workbooks, crosswalk_sources$year_full)
+  ),
   per_year,
   # Render the annual report for each year (cue=never: explicit renders only).
   tar_map(
@@ -619,7 +635,8 @@ list(
   ),
   tar_target(
     district_dim,
-    build_district_dim(combined_dist_geo)
+    add_lea_parents(build_district_dim(combined_dist_geo),
+                    lea_parents(combined_model_data))
   ),
   # enrollment denominator + observed arrests per (LEAID, YEAR, RACE, SEX)
   tar_target(

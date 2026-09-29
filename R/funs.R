@@ -592,19 +592,8 @@ calculate_model_cov_summaries <- function(model_list, ndraws = 100, type = "sg")
 }
 
 
-#' Intersect CRDC and CCD data
-#'
-#' @param crdc CRDC data frame
-#' @param ccd CCD data frame
-#'
-#' @return Intersected data frame with combined CRDC and CCD information
-intersect_crdc_ccd <- function(crdc, ccd) {
-  ccd$COMBOKEY <- stringr::str_pad(ccd$ncessch_num, width = 12,
-                                  side = "left", pad = "0")
-  ccd <- ccd |> select(COMBOKEY, highest_grade_offered, lowest_grade_offered, latitude, longitude, enrollment)
-  outdf <- inner_join(crdc, ccd, by = join_by(COMBOKEY))
-  return(outdf)
-}
+# intersect_crdc_ccd() lives in R/crosswalk.R: the join runs through OCR's
+# Appendix K crosswalk.
 
 #' Generate subset data for modeling
 #'
