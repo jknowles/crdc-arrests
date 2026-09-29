@@ -5,10 +5,21 @@ Data Collection (CRDC), published as a Hugging Face dataset
 (`civilytics/crdc-school-arrest-rates`) and an API (`crdc-api.civilytics.org`). The
 pipeline is an R `targets` project.
 
-**This repository is public.** `origin` fetches from Gitea and pushes to both Gitea and
-GitHub (`jknowles/crdc-arrests`), so everything committed here is published, including
-`pm/` and `.agent/memory/`. Never commit client data, PII, secrets, or raw CRDC/CCD
-files.
+**This repository is public.** Once `main` is released to GitHub
+(`jknowles/crdc-arrests`), everything in it is published, including `pm/` and
+`.agent/memory/`. Never commit client data, PII, secrets, or raw CRDC/CCD files.
+
+## Branches, review and release
+
+- **`origin` is Gitea only.** A separate `github` remote pushes `main` and nothing else.
+  Keep it that way on every machine; `ncdata clone` does not set up the `github`
+  remote.
+- **All work happens on branches pushed to Gitea**, named `<type>/<issue>-<slug>`, for
+  example `feat/7-2023-24-wave`. Each branch gets a Gitea pull request.
+- **Jared merges pull requests by hand.** The merge is the human review point, so never
+  merge your own pull request and never commit straight to `main`.
+- **Pushing `main` to GitHub is a release:** `git push github`. Only Jared does it, or an
+  agent when explicitly asked.
 
 ## Layout
 
@@ -99,4 +110,4 @@ These are also roborev guidelines; see `pm/compass.toml`.
   - Example: `fix(data): keep -5/-6 arrest cells missing, not zero (#9)`.
 - Keep commits to one workstream where you can.
 - End commit messages with the attribution line the harness supplies.
-- Push only when asked. A push publishes to GitHub as well as Gitea.
+- Push feature branches to `origin` (Gitea) freely. Never push to `github` unless asked.

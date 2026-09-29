@@ -1,7 +1,10 @@
 test_that("crdc_expected_paths matches the canonical _targets.R contract", {
-  # Canonical paths copied verbatim from _targets.R `crdc_data`. Keep in sync:
-  # this test fails loudly if the download helper ever drifts from the pipeline.
+  # The literal path contract. crdc_waves(), which _targets.R maps over, builds
+  # its paths from crdc_expected_paths(), so this test pins what the pipeline reads.
   expected <- list(
+    "2023-24" = list(
+      enrollment_path = "tmp/data/2023-24-crdc-data/SCH/Enrollment.csv",
+      le_path         = "tmp/data/2023-24-crdc-data/SCH/Referrals and Arrests.csv"),
     "2021-22" = list(
       enrollment_path = "tmp/data/2021-22-crdc-data/SCH/Enrollment.csv",
       le_path         = "tmp/data/2021-22-crdc-data/SCH/Referrals and Arrests.csv"),
@@ -28,7 +31,8 @@ test_that("download_crdc_data computes the contract paths without downloading", 
   # dir + no zip_file => function falls through to path computation). The temp
   # dirs have no CSVs, so the function emits "file not found" warnings — expected
   # here; we are only checking that returned paths match the canonical contract.
-  year_dirs <- c("2021-22" = "2021-22-crdc-data",
+  year_dirs <- c("2023-24" = "2023-24-crdc-data",
+                 "2021-22" = "2021-22-crdc-data",
                  "2017-18" = "2017-18-crdc-data-corrected-05242021",
                  "2015-16" = "2015-16-crdc-data")
   for (y in names(year_dirs)) {
