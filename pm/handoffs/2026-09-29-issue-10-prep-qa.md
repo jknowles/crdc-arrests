@@ -1,7 +1,13 @@
-# Build the 2026.1 prep data, QA tables and euler handoff (issue #10)
+# Build the 2026.1 prep data and QA tables (issue #10)
 
 *Snapshot written 2026-09-29, at the end of the #9 session. Not maintained. Where it
 disagrees with the repo, the repo wins.*
+
+*Revised the same day after a review against the repo. The review found that the
+assertion and crosswalk-QA targets are outside the prep build, that the national totals
+were measured upstream of `validate_le()`, that the template fix is wider than first
+scoped, and that the report targets are `cue = "never"`. Jared settled both open
+questions: the QA tables go in `data/qa/`, and the euler handoff is deferred to #11.*
 
 ## Your task
 
@@ -13,7 +19,9 @@ plan. The work:
 - turn `validate_le()` into real assertions;
 - fix the two descriptives templates that break on the new missing values;
 - write `scripts/run-prep.sh`;
-- prepare the handoff to euler.
+- commit `_targets/meta/meta` after the build.
+
+The transfer to euler is **deferred** to #11 by Jared's call. Do not prepare it.
 
 Done means these five things:
 1. The prep targets are current.
@@ -22,8 +30,7 @@ Done means these five things:
 3. The tests pass.
 4. The work is on the `chore/10-prep-qa` branch, pushed to Gitea with a pull request
    open.
-5. `_targets/meta/meta` is committed, and Jared has been told what the handoff to
-   euler needs.
+5. `_targets/meta/meta` is committed with the code.
 
 ## Environment
 
@@ -70,6 +77,8 @@ Done means these five things:
     "recent_data_group"))
   ```
 
+  With the three extra names `run-prep.sh` adds (step 3), the count is 56.
+
   They include every per-wave `popcounts`, `lerefs`, `referrals`, `combo`,
   `fullref_data`, `full_crdc_data`, `model_data` and `wave_crosswalk`;
   `ccd_*_geo_y2324`; `crdc_crosswalk`; and the combined targets.
@@ -96,31 +105,69 @@ Done means these five things:
 Items 1–3 are independent of each other; the QA in step 5 depends on all of them.
 
 1. **Fix the descriptives templates.** This must land before any QA is read.
-   - Files: `annual_descriptives_template.qmd` (~lines 86–118) and
-     `model_descriptives_template.qmd` (~103–135).
+   - Files: `annual_descriptives_template.qmd` and `model_descriptives_template.qmd`.
    - The problem: they sum `ARRESTS`, `REFERRALS` and `stu_enroll` with no `na.rm`,
      so they now return NA.
    - The fix: use `sum_reported()` (in `R/funs.R`) for counts, and `arr_enroll` /
      `ref_enroll` as denominators, the way `crdc_lea_collapse()` does.
    - Adding `na.rm = TRUE` alone understates rates, because school-level `stu_enroll`
      counts every student.
-   - Write a test first where one is practical. At minimum, render against the
-     rebuilt stages.
+   - **The fix is not confined to the `dist_ref_arr` block** (annual ~86–95, model
+     ~102–112). Every later chunk re-sums `dist_ref_arr` with `sum(ARRESTS)`,
+     `sum(REFERRALS)` and `enrollment = sum(stu_enroll)`:
+     - national totals (annual ~110–121, model ~127–138);
+     - state maps and subgroup totals (annual ~145–255, model ~160–270);
+     - expected-arrests and cumulative-share chunks (annual ~340–415, model ~335–411);
+     - enrollment quintiles (annual ~560–595, model ~555–591).
+     An LEA-year with no reporting cell is still NA after `sum_reported()`, and each
+     of these propagates it. Every rate there needs `arr_enroll` / `ref_enroll` as
+     its denominator too. `grep -n "sum(" ` both files and work through every hit.
+   - **An older bug in the same code:** `model_descriptives_template.qmd:137-138`
+     swaps the national rates. `nat_arrest_rate` is computed from referrals, and it
+     feeds the `pbinom()` call at :347. The annual template has them the right way
+     round (:120-121). Fix it and say so in the commit.
+   - Write a test first where one is practical. At minimum, render both templates
+     against the rebuilt stages after step 4; see the `cue = "never"` trap.
 2. **Turn `validate_le()` (`R/funs.R`) into real assertions.**
    - Its checks are bare expressions whose results are thrown away. It always returns
      `TRUE`.
    - Make it fail the pipeline with `stopifnot()` or `cli::cli_abort()`, naming the
      check.
-   - National arrest totals: use 33,910 for 2023-24 and 34,844 for 2021-22 (see
-     Traps). Take 17-18 and 15-16 from the table above.
-   - Compute referral totals, and don't hard-code a number you have not checked.
+   - **Its input is not `reshape_le()` output.** The target is
+     `validate_le(fullref_data)`, and `fullref_data` is
+     `reshape_le_rate_long(inner_join(referrals, schenrollraw))`. Between the two,
+     the inner join can drop schools, and `reshape_le_rate_long()` sets a positive
+     count with no known enrollment to NA (the `no_enroll_arr` step). The table under
+     "Current state" was measured before both.
+   - So compute each wave's national arrest and referral totals **on
+     `fullref_data`** before asserting them. Where they differ from the table
+     (33,910 for 2023-24, 34,844 for 2021-22, 52,300, 62,020), explain the gap in a
+     comment and assert the `fullref_data` figure. Don't hard-code a number you have
+     not checked.
+   - Its existing hard-coded numbers all predate #9 and are leads, not answers:
+     the `98010` rows per race-by-sex cell for 21-22, and referral totals of 209,353
+     (21-22) and 221,303 (17-18).
+   - There is no 23-24 branch, although plan A1 said to route 23-24 like 21-22, and
+     the 15-16 branch is empty. Every wave needs checks. Key the branches on the
+     wave table in `R/crdc_waves.R`, not on new wave-string literals.
+   - The `total_arrests / 24` identity checks have to be NA-aware on both sides:
+     `total_arrests` is NA for a school whose every cell is missing.
    - Sums must ignore NA cells now (`na.rm = TRUE`, or `sum_reported()`).
    - Test first: a test that fails with the current `validate_le`.
 3. **Write `scripts/run-prep.sh`.** It names the prep targets explicitly, so the
    efron/euler split is written down.
    - It runs `tar_make(names = c(...))` with the names above, plus `combined_sch_data`,
      `combined_dist_geo` and `enroll_lookup`.
-   - `tar_make(names = ...)` builds upstream dependencies itself.
+   - `tar_make(names = ...)` builds upstream dependencies itself, **and nothing
+     downstream**. No target depends on these per-wave targets, so they are never
+     built unless named:
+     - `validate_mod_data_y*`: the assertions from step 2;
+     - `ccd_match_y*`: the crosswalk match rates step 5 reads;
+     - `enroll_validation_y*` and `incomplete_enroll_y*`.
+     Name the first two explicitly, at least. Without them the assertions never fire
+     and step 5 reads targets that do not exist. Verified with `tar_network()` on
+     2026-09-29. Build the names from `tar_manifest()` or the wave table rather than
+     listing wave suffixes by hand.
    - Make sure `CRDC_DEV_MODE` is unset. When it is true, the enrollment cap is 5000
      instead of 30.
 4. **Run the prep build** with `scripts/run-prep.sh`, in the background, and log to a
@@ -140,12 +187,21 @@ Items 1–3 are independent of each other; the QA in step 5 depends on all of th
      extra ones it drops from m5. Decision 0001 estimates ~120 LEA-years with partly
      missing referrals, counted before the grade and enrollment filters; report the
      real count.
-   - Where the output lives is an open question; see below.
-6. **Prepare the euler handoff.**
-   - Commit and push `_targets/meta/meta` together with the code. It is tracked in
-     git; `_targets/objects` is not.
-   - Tell Jared that Nextcloud must finish syncing `_targets/objects` before euler
-     starts. You cannot check euler's sync from efron.
+   - **Where:** `scripts/qa-prep.R` reads the targets store and writes one CSV per
+     table to `data/qa/`. The CSVs are committed, so Jared reviews them in the pull
+     request. Use a subdirectory: the top of `data/` holds
+     `crdc_ncessch_crosswalk.csv`, which the pipeline reads as an input.
+   - A script under `scripts/` may call `tar_read()`; the read contract covers root
+     `.qmd` files only.
+   - The repo is public, so these tables publish with the next GitHub release. They
+     are derived from public CRDC and CCD data, which is fine. Never write raw rows
+     from those files there.
+6. **Commit `_targets/meta/meta`** with the code after the build. It is tracked in
+   git; `_targets/objects` is not.
+   - The euler transfer is deferred to #11: how euler gets the metadata, and waiting
+     for Nextcloud to sync `_targets/objects`. Do not start it.
+   - In the wrap, note the deferral on #10 and #11, since #10's title still says
+     "hand off to euler".
 7. **Record the session.** At the end, run `/compass:wrap`: a journal entry, the
    board, and issues. Commit format: `type(ws): subject (#10)`.
 
@@ -188,6 +244,13 @@ Items 1–3 are independent of each other; the QA in step 5 depends on all of th
   `RECENT_YEAR` is the one source.
 - **Logging dropped rows.** Every filter or join that drops rows logs how many and why.
   roborev enforces this rule and decision 0001's invariant, from `.roborev.toml`.
+- **The report targets are `cue = "never"`.** `annual_report_*` and
+  `model_descriptives_*` are not rebuilt once they exist. To render against the new
+  stages, `tar_invalidate()` them first, or call `render_year_doc()` directly; both
+  are outside the prep set, so ask before adding them to `run-prep.sh`.
+  `render_year_doc()` sets `CRDC_ARTIFACTS=export`. A plain `quarto render` reads
+  the published 2025.1 data from Hugging Face by default, so it renders old data
+  without any error.
 - `scripts/run-tests.sh [filter]` runs both suites. The full run takes a few minutes.
 
 ## Do NOT
@@ -205,12 +268,8 @@ Items 1–3 are independent of each other; the QA in step 5 depends on all of th
 - Do not hand-edit `pm/STATUS.md`, or edit past entries in `pm/JOURNAL.md`.
 - Do not commit raw CRDC or CCD files, or anything under `tmp/` or `export/`.
 
-## Open questions (Jared decides)
+## Settled by Jared, 2026-09-29
 
-- **Where do the QA tables go, and in what format?** One option is an R script such as
-  `scripts/qa-prep.R` that reads the store and writes CSV or HTML under `tmp/qa/`.
-  The read contract only covers root `.qmd` files. Ask before choosing.
-- **How does euler get `_targets/meta/meta`?**
-  - Plan: merge the #10 pull request, then `git pull` on euler.
-  - Or: euler checks out the branch.
-  - Confirm with Jared. #11 is blocked on #10.
+- **QA tables:** CSVs in `data/qa/`, written by `scripts/qa-prep.R` and committed. See
+  step 5.
+- **euler handoff:** deferred to #11. This session ends at the pull request.
