@@ -59,10 +59,17 @@ pipeline is an R `targets` project.
 These are also roborev guidelines; see `pm/compass.toml`.
 
 - **Reserve codes.**
-  - Negative CRDC values go through `crdc_sub()` / `crdc_sub_1516()`.
+  - Arrest and referral cells go through `crdc_le_value()`; enrollment goes through
+    `crdc_sub()` / `crdc_sub_1516()`.
   - Only `-9` (not applicable or skipped) is a structural zero.
-  - `-3`, `-5`, `-6`, `-7`, `-11` and `-13` are missing, and must never be summed into
-    zero arrests.
+  - Every other code (`-3`, `-5`, `-6`, `-7`, `-10` to `-13`) is missing, and must
+    never be summed into zero arrests.
+  - The one exception is a 2023-24 `-3` in a school reporting zero instances for that
+    disability group, which is 0.
+  - Aggregates sum reporting cells only, over those cells' enrollment (`arr_enroll`,
+    `ref_enroll`). At the LEA level `stu_enroll` is arrest-reporting enrollment.
+  - `total_referrals` is NA for an LEA-year with any referral cell missing.
+  - Why: `pm/decisions/0001-reserve-codes-in-crdc-arrest-and-referral-cells.md`.
   - `-10` (suppressed under EO 14168) appears only in nonbinary `_X` cells, which are
     dropped.
 - **Before calling a CRDC coding pattern new**, compare it with the previous wave's

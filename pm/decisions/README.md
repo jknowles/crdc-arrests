@@ -8,5 +8,5 @@ The table below is **generated** by `compass:decide`. Do not hand-edit it.
 <!-- compass:begin decisions -->
 | # | Date | Decision | Status |
 |---|---|---|---|
-| — | — | *No decisions recorded yet.* | — |
+| [0001](0001-reserve-codes-in-crdc-arrest-and-referral-cells.md) | 2026-09-29 | Reserve codes in CRDC arrest and referral cells | accepted |
 <!-- compass:end decisions -->

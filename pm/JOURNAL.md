@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-09-29 · data · Missing CRDC reports no longer count as zero arrests
+
+**Why:** schools under action plans or force certification counted as schools with no arrests, including all of NYC in 2015-16 and 2017-18. Checking the plan against the data showed that a 2023-24 `-3` is usually a hidden zero, which the school's own instance count settles.
+**Obligates:** #10 (fix the descriptives templates before QA), #13 (data dictionary and models docs, listed there), #6 (question 7: m5's referral covariate).
+**Refs:** #9, PR #19, 04339ab, 6de58e8, f9b7983, decision 0001 — Reserve codes in CRDC arrest and referral cells (`pm/decisions/0001-reserve-codes-in-crdc-arrest-and-referral-cells.md`)
+
 ## 2026-09-29 · data · 2023-24 wave in; NYC brought in through the crosswalk
 
 **Why:** 2026.1 needs the 2023-24 CRDC, and scoping found NYC missing from every published wave, because CRDC and CCD file its schools under different IDs.
