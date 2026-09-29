@@ -7,7 +7,7 @@
 
 ## Where this stands
 
-Release 2026.1 adds the 2023-24 Civil Rights Data Collection and corrects the earlier waves. The 2023-24 wave is in the pipeline. New York City, missing from every published wave because CRDC and CCD number its schools differently, now joins through OCR's crosswalk as 33 geographic districts, with a citywide total built from them. Next is counting action-plan and force-certified reports as missing rather than as zero arrests (#9), then the prep build and QA review on efron (#10), before the models run on euler (#11). Nothing new is published yet: the API and the Hugging Face dataset still serve 2025.1.
+Release 2026.1 is being built. The 2023-24 wave and New York City's schools are in the pipeline. Missing CRDC reports now stay missing instead of counting as zero arrests; that change is in PR #19, waiting to merge. Once it merges, the next step is building the prep data and QA tables on efron (#10), then the model run on euler (#11). The API release parameter (#12) can proceed in parallel.
 
 ## Ready to work on next
 
@@ -30,11 +30,15 @@ Release 2026.1 adds the 2023-24 Civil Rights Data Collection and corrects the ea
 
 | Stream | Commits since | Open | Debt | Owes docs |
 |---|---|---|---|---|
-| CRDC and CCD ingest and cleaning | 6 | 2 | 0 | no |
-| Bayesian models and draws | 4 | 2 | 0 | **yes** |
+| CRDC and CCD ingest and cleaning | 1 | 2 | 0 | **yes** |
+| Bayesian models and draws | 1 | 2 | 0 | **yes** |
 | Estimates API and docs site | 0 | 3 | 0 | no |
-| Published artifacts: HF dataset, tags, stages | 2 | 1 | 0 | **yes** |
-| Paper, supplement, reports and posts | 1 | 0 | 0 | **yes** |
+| Published artifacts: HF dataset, tags, stages | 0 | 1 | 0 | no |
+| Paper, supplement, reports and posts | 0 | 0 | 0 | no |
+
+## Recent decisions
+
+- [0001](decisions/0001-reserve-codes-in-crdc-arrest-and-referral-cells.md) Reserve codes in CRDC arrest and referral cells · 2026-09-29
 
 ## CI
 
@@ -64,8 +68,8 @@ graph TD
   classDef blocked fill:#ffebe9,stroke:#cf222e,color:#1f2328;
 ```
 
-- Marker: `cfd12de6` (2026-09-29)
-- Commits since: 11
+- Marker: `2a58b810` (2026-09-29)
+- Commits since: 3
 - Open issues: 8
 
 </details>
