@@ -111,28 +111,10 @@ options(mc.cores = CPU_CAPACITY)
 mod_control <- list(adapt_delta = 0.875, max_treedepth = 12L)
 
 
-# Define data paths  ---------------------------------------------------------
-# Tell targets where to find the source data from CRDC
-crdc_data <- tibble(
-    year = c("21-22", "17-18", "15-16"),
-    year_full = c("2021-22", "2017-18", "2015-16"),
-    target_name = c("y2122", "y1718", "y1516"),
-    ccd_year = c(2021, 2017, 2015), # CCD years corresponding to CRDC years
-    enrollment_path = c(
-      "tmp/data/2021-22-crdc-data/SCH/Enrollment.csv",
-      "tmp/data/2017-18-crdc-data-corrected-05242021/2017-18 Public-Use Files/Data/SCH/CRDC/CSV/Enrollment.csv",
-      "tmp/data/2015-16-crdc-data/Data Files and Layouts/CRDC 2015-16 School Data.csv"
-    ),
-    le_path = c(
-      "tmp/data/2021-22-crdc-data/SCH/Referrals and Arrests.csv",
-      "tmp/data/2017-18-crdc-data-corrected-05242021/2017-18 Public-Use Files/Data/SCH/CRDC/CSV/Referrals and Arrests.csv",
-      "tmp/data/2015-16-crdc-data/Data Files and Layouts/CRDC 2015-16 School Data.csv"
-    )
-  )
-
 # Set up futures and load required functions
 future::plan(future.callr::callr)
 tar_source("R/funs.R")
+tar_source("R/crdc_waves.R")
 # Read in postprocessing functions
 tar_source("R/postprocess.R")
 tar_source("R/district_dim.R")
@@ -145,6 +127,13 @@ tar_source("R/crdc_path.R")
 tar_source("R/stage_artifacts.R")
 tar_source("R/publish_stages.R")
 tar_source("R/paper_figures.R")
+
+# Define data paths  ---------------------------------------------------------
+# One row per CRDC wave (R/crdc_waves.R). Every per-year list below is derived
+# from the per_year map over this table, so adding a wave is one edit there.
+crdc_data <- crdc_waves()
+stopifnot(RECENT_YEAR %in% crdc_data$year)
+
 # Define the targets pipeline
 # The pipeline proceeds in two stages, the first stage processes the CRDC data
 # for each year and combines all of the enrollment and law enforcement referral
@@ -153,61 +142,63 @@ tar_source("R/paper_figures.R")
 # business rules to address data quality challenges. These are documented in the
 # paper and are also discussed in the EDA reports.
 
-list(
-  # Data preparation loop to prepare and normalize CRDC files for
-  # modeling. This code loops over each entry in crdc_data above and can be run
-  # in parallel
-  tar_map(
-    values = crdc_data,
-    names = "target_name",
-    # Get CCD data to join with CRDC data for things like names and district locations
-    tar_target(
-      ccd_dist_geo,
-      ccd_dist_geo_data <- educationdata::get_education_data(
-        level = "school-districts",
-        source = "ccd",
-        topic = "directory",
-        filters = list(year = ccd_year),
-        csv = TRUE
-      )
-    ),
-    tar_target(
-      ccd_sch_geo,
-      ccd_sch_geo_data <- educationdata::get_education_data(
-        level = "schools",
-        source = "ccd",
-        topic = "directory",
-        filters = list(year = ccd_year),
-        csv = TRUE
-      )
-    ),
-    tar_target(crdc_raw, enrollment_path, format = "file"),
-    tar_target(popcounts, read.csv(crdc_raw)),
-    tar_target(schuniverse, get_crdc_sch_data(popcounts, year = year)),
-    tar_target(schenrollraw, sch_denom_enroll(popcounts, year = year)),
-    tar_target(
-      incomplete_enroll,
-      incomplete_enrollments(popcounts, year = year)
-    ),
-    tar_target(
-      enroll_validation,
-      validate_enrollments(schenrollraw, year = year)
-    ),
-    tar_target(crdc_le_raw, le_path, format = "file"),
-    tar_target(lerefs, read.csv(crdc_le_raw)),
-    tar_target(referrals, reshape_le(lerefs, year = year)),
-    tar_target(combo, inner_join(referrals, schenrollraw)),
-    tar_target(fullref_data, reshape_le_rate_long(combo, year = year)),
-    tar_target(validate_mod_data, validate_le(fullref_data, year = year)),
-    tar_target(
-      full_crdc_data,
-      left_join(schuniverse, fullref_data, by = join_by(COMBOKEY))
-    ),
-    tar_target(
-      model_data,
-      intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo)
+# Data preparation loop to prepare and normalize CRDC files for modeling. This
+# maps over each row of crdc_data and can run in parallel.
+per_year <- tar_map(
+  values = crdc_data,
+  names = "target_name",
+  unlist = FALSE, # grouped by target, so the combines below can select by name
+  # Get CCD data to join with CRDC data for things like names and district locations
+  tar_target(
+    ccd_dist_geo,
+    ccd_dist_geo_data <- educationdata::get_education_data(
+      level = "school-districts",
+      source = "ccd",
+      topic = "directory",
+      filters = list(year = ccd_year),
+      csv = TRUE
     )
   ),
+  tar_target(
+    ccd_sch_geo,
+    ccd_sch_geo_data <- educationdata::get_education_data(
+      level = "schools",
+      source = "ccd",
+      topic = "directory",
+      filters = list(year = ccd_year),
+      csv = TRUE
+    )
+  ),
+  tar_target(crdc_raw, enrollment_path, format = "file"),
+  tar_target(popcounts, read_crdc_csv(crdc_raw)),
+  tar_target(schuniverse, get_crdc_sch_data(popcounts, year = year)),
+  tar_target(schenrollraw, sch_denom_enroll(popcounts, year = year)),
+  tar_target(
+    incomplete_enroll,
+    incomplete_enrollments(popcounts, year = year)
+  ),
+  tar_target(
+    enroll_validation,
+    validate_enrollments(schenrollraw, year = year)
+  ),
+  tar_target(crdc_le_raw, le_path, format = "file"),
+  tar_target(lerefs, read_crdc_csv(crdc_le_raw)),
+  tar_target(referrals, reshape_le(lerefs, year = year)),
+  tar_target(combo, inner_join(referrals, schenrollraw)),
+  tar_target(fullref_data, reshape_le_rate_long(combo, year = year)),
+  tar_target(validate_mod_data, validate_le(fullref_data, year = year)),
+  tar_target(
+    full_crdc_data,
+    left_join(schuniverse, fullref_data, by = join_by(COMBOKEY))
+  ),
+  tar_target(
+    model_data,
+    intersect_crdc_ccd(crdc = full_crdc_data, ccd = ccd_sch_geo)
+  )
+)
+
+list(
+  per_year,
   # Render the annual report for each year (cue=never: explicit renders only).
   tar_map(
     values = crdc_data |> dplyr::select(year_full, target_name) |>
@@ -226,21 +217,15 @@ list(
     )
   ),
   # Combine model data from all years
-  tar_target(
+  tar_combine(
     combined_model_data,
-    bind_rows(
-      model_data_y2122,
-      model_data_y1718,
-      model_data_y1516
-    )
+    per_year[["model_data"]],
+    command = dplyr::bind_rows(!!!.x)
   ),
-  tar_target(
+  tar_combine(
     combined_sch_data,
-    bind_rows(
-      ccd_sch_geo_y2122,
-      ccd_sch_geo_y1718,
-      ccd_sch_geo_y1516
-    )
+    per_year[["ccd_sch_geo"]],
+    command = dplyr::bind_rows(!!!.x)
   ),
   # Prep combined data for modeling
   tar_target(
@@ -257,7 +242,7 @@ list(
     restrict_model_data(
       crdc_lea_collapse(combined_model_data),
       enrollment_cap = enroll_cap,
-      year = "21-22",
+      year = RECENT_YEAR,
       dev_mode = DEV_MODE
     )
   ),
@@ -608,6 +593,7 @@ list(
   tar_target(
     posterior_db,
     process_all_targets(
+      recent_year = RECENT_YEAR,
       model_objects = list(
         unified_m1_mod = unified_m1_mod,
         unified_m2_mod = unified_m2_mod,
@@ -626,9 +612,10 @@ list(
   ),
 
   # --- API data product targets -------------------------------------------
-  tar_target(
+  tar_combine(
     combined_dist_geo,
-    list(ccd_dist_geo_y2122, ccd_dist_geo_y1718, ccd_dist_geo_y1516)
+    per_year[["ccd_dist_geo"]],
+    command = list(!!!.x)
   ),
   tar_target(
     district_dim,
@@ -684,31 +671,11 @@ list(
                            dir = "export/stages"),
     format = "file"
   ),
-  tar_target(
+  tar_combine(
     stage_crdc,
-    stage_crdc_artifacts(list(
-      full_crdc_data_y2122 = full_crdc_data_y2122,
-      full_crdc_data_y1718 = full_crdc_data_y1718,
-      full_crdc_data_y1516 = full_crdc_data_y1516,
-      model_data_y2122 = model_data_y2122,
-      model_data_y1718 = model_data_y1718,
-      model_data_y1516 = model_data_y1516,
-      popcounts_y2122 = popcounts_y2122,
-      popcounts_y1718 = popcounts_y1718,
-      popcounts_y1516 = popcounts_y1516,
-      schenrollraw_y2122 = schenrollraw_y2122,
-      schenrollraw_y1718 = schenrollraw_y1718,
-      schenrollraw_y1516 = schenrollraw_y1516,
-      lerefs_y2122 = lerefs_y2122,
-      lerefs_y1718 = lerefs_y1718,
-      lerefs_y1516 = lerefs_y1516,
-      ccd_sch_geo_y2122 = ccd_sch_geo_y2122,
-      ccd_sch_geo_y1718 = ccd_sch_geo_y1718,
-      ccd_sch_geo_y1516 = ccd_sch_geo_y1516,
-      ccd_dist_geo_y2122 = ccd_dist_geo_y2122,
-      ccd_dist_geo_y1718 = ccd_dist_geo_y1718,
-      ccd_dist_geo_y1516 = ccd_dist_geo_y1516
-    ), dir = "export/stages"),
+    per_year[c("full_crdc_data", "model_data", "popcounts", "schenrollraw",
+               "lerefs", "ccd_sch_geo", "ccd_dist_geo")],
+    command = stage_crdc_artifacts(list(!!!.x), dir = "export/stages"),
     format = "file"
   ),
   tar_target(

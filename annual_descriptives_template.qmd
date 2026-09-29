@@ -95,8 +95,6 @@ dist_ref_arr <- sch_ref_arr %>%
                                          SEX != "TOTAL"]))
 
 
-# Used for 2017-18 to drop NYC but we won't do that for this year
-#dist_ref_arr <- dist_ref_arr[dist_ref_arr$LEAID != "3620580",]
 state_map <- tigris::states(cb  = TRUE, resolution = "20m") |> tigris::shift_geometry()
 
 

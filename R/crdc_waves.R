@@ -1,0 +1,25 @@
+# The CRDC waves the pipeline models. This is the one place a wave is listed:
+# _targets.R maps over crdc_waves(), and every per-year list in the pipeline is
+# derived from that map rather than written out by hand.
+
+#' The most recent CRDC wave. It selects the recent-year model sample, and it is
+#' the YEAR stamped on draws from models fit without a YEAR term (m1/m2).
+RECENT_YEAR <- "23-24"
+
+#' One row per CRDC wave, newest first.
+#'
+#' @param dest_dir root the raw CSVs are extracted under (default "tmp/data").
+#' @return tibble: year ("23-24"), year_full ("2023-24"), target_name ("y2324"),
+#'   ccd_year (the CCD fall year, 2023), enrollment_path, le_path.
+crdc_waves <- function(dest_dir = "tmp/data") {
+  waves <- tibble::tibble(
+    year      = c("23-24", "21-22", "17-18", "15-16"),
+    year_full = c("2023-24", "2021-22", "2017-18", "2015-16"),
+    ccd_year  = c(2023, 2021, 2017, 2015)
+  )
+  waves$target_name <- paste0("y", gsub("-", "", waves$year, fixed = TRUE))
+  paths <- lapply(waves$year_full, crdc_expected_paths, dest_dir = dest_dir)
+  waves$enrollment_path <- vapply(paths, `[[`, character(1), "enrollment_path")
+  waves$le_path <- vapply(paths, `[[`, character(1), "le_path")
+  waves
+}

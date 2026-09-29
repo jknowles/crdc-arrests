@@ -35,8 +35,8 @@ if (length(args) == 0) {
 # Destination directory (relative to project root)
 dest_dir <- "tmp/data"
 
-# Years to process
-years <- c("2021-22", "2017-18", "2015-16")
+# Years to process: every wave the pipeline models (R/funs.R)
+years <- names(CRDC_WAVE_DIRS)
 
 # Download and extract each year
 results <- list()
@@ -80,6 +80,7 @@ if (use_auto) {
 
   # Define paths to manually downloaded zip files
   zip_files <- list(
+    "2023-24" = "~/Downloads/2023-24-crdc-data.zip",
     "2021-22" = "~/Downloads/2021-22-crdc-data.zip",
     "2017-18" = "~/Downloads/2017-18-crdc-data-corrected-05242021.zip",
     "2015-16" = "~/Downloads/2015-16-crdc-data.zip"

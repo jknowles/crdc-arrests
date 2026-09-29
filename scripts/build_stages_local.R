@@ -27,7 +27,8 @@ suppressMessages({
 source("R/model_registry.R")
 source("R/crdc_path.R")
 source("R/stage_artifacts.R")
-source("R/funs.R")   # calculate_model_stats()
+source("R/funs.R")   # calculate_model_stats(), crdc_expected_paths()
+source("R/crdc_waves.R")
 
 DIR <- "export/stages"
 
@@ -44,13 +45,11 @@ build_inputs <- function() {
 
 build_crdc <- function() {
   message(">> crdc")
-  nm <- c("full_crdc_data_y2122", "full_crdc_data_y1718", "full_crdc_data_y1516",
-          "model_data_y2122", "model_data_y1718", "model_data_y1516",
-          "popcounts_y2122", "popcounts_y1718", "popcounts_y1516",
-          "schenrollraw_y2122", "schenrollraw_y1718", "schenrollraw_y1516",
-          "lerefs_y2122", "lerefs_y1718", "lerefs_y1516",
-          "ccd_sch_geo_y2122", "ccd_sch_geo_y1718", "ccd_sch_geo_y1516",
-          "ccd_dist_geo_y2122", "ccd_dist_geo_y1718", "ccd_dist_geo_y1516")
+  # Same objects, in the same order, as the stage_crdc target in _targets.R.
+  objects <- c("full_crdc_data", "model_data", "popcounts", "schenrollraw",
+               "lerefs", "ccd_sch_geo", "ccd_dist_geo")
+  nm <- as.vector(outer(crdc_waves()$target_name, objects,
+                        function(y, o) paste(o, y, sep = "_")))
   for (n in nm) {                       # read+write one at a time (low memory)
     x <- tar_read_raw(n)
     stage_crdc_artifacts(stats::setNames(list(x), n), dir = DIR)

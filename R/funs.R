@@ -675,6 +675,20 @@ generate_demographic_data <- function(data) {
   return(subset_data)
 }
 
+#' One name per LEA, taken from the latest wave the LEA appears in.
+#'
+#' Wave labels ("15-16" ... "23-24") sort chronologically as strings.
+#'
+#' @param data data frame with LEAID, LEA_NAME and YEAR.
+#' @return data frame with LEAID and last_name, one row per LEAID.
+canonical_lea_names <- function(data) {
+  data |>
+    distinct(LEAID, LEA_NAME, YEAR) |>
+    arrange(LEAID, desc(YEAR)) |>
+    distinct(LEAID, .keep_all = TRUE) |>
+    select(LEAID, last_name = LEA_NAME)
+}
+
 #' Collapse CRDC data to LEA level
 #'
 #' @param combined_data The combined CRDC and CCD data
@@ -684,18 +698,7 @@ crdc_lea_collapse <- function(combined_data) {
 
   combined_data <- combined_data |> filter(highest_grade_offered >= 7)
 
-  combined_data |>
-  select(LEAID, LEA_NAME, YEAR) |>
-  distinct_all() |>
-  group_by(LEAID) |>
-  mutate(last_name = ifelse(any(YEAR == "21-22"),
-                            LEA_NAME[YEAR == "21-22"],
-                            ifelse(any(YEAR == "17-18"),
-                            LEA_NAME[YEAR == "17-18"],
-                            LEA_NAME[YEAR == "15-16"]))) |>
-  ungroup() |>
-  select(LEAID, last_name) |>
-  distinct_all() -> lea_names_canonical
+  lea_names_canonical <- canonical_lea_names(combined_data)
 
 combined_data <- left_join(combined_data |> select(-LEA_NAME),
                           lea_names_canonical |>
@@ -851,10 +854,10 @@ na_zero <- function(x) {
 #' Reshape LE rate data to long format
 #'
 #' @param sch_referrals The school referrals data
-#' @param year The year to process (default: "2021-22")
+#' @param year The wave being processed, e.g. "23-24". Required.
 #'
 #' @return A long-format data frame with arrest and referral rates
-reshape_le_rate_long <- function(sch_referrals, year = "2021-22") {
+reshape_le_rate_long <- function(sch_referrals, year) {
   # Remove disability categories we won't use
     sch_referrals <- sch_referrals %>%
       select(COMBOKEY:SEX, ARRESTS:stu_enroll)
@@ -969,13 +972,7 @@ incomplete_referrals <- function(sch_ref, year){
                names_sep = "_")
 
 
-  if (year == "21-22"){
-    incomplete_referrals$RESERVE_CODE <- crdc_missing_code_2122(incomplete_referrals$value)
-  } else if (year == "17-18") {
-        incomplete_referrals$RESERVE_CODE <- crdc_missing_code(incomplete_referrals$value)
-  } else {
-      incomplete_referrals$RESERVE_CODE <- crdc_missing_code_1516(incomplete_referrals$value)
-    }
+  incomplete_referrals$RESERVE_CODE <- crdc_missing_code_for(year)(incomplete_referrals$value)
 
     incomplete_referrals <- incomplete_referrals |>
       filter(!RESERVE_CODE  %in% c("Not Missing", "Not Applicable / Skipped"))
@@ -1076,17 +1073,12 @@ incomplete_enrollments <- function(data, year) {
                   names_to = c("RACE", "SEX"),
                   names_sep = "_") %>% as.data.frame -> sch_pops
 
-  if (year == "21-22"){
-      sch_pops <- sch_pops |> filter(SEX != "X")
-      incomplete_enrollment <- sch_pops[crdc_missing_code_2122(sch_pops$value) != "Not Missing",]
-      incomplete_enrollment$RESERVE_CODE <- crdc_missing_code_2122(incomplete_enrollment$value)
-  } else if (year == "17-18") {
-      incomplete_enrollment <- sch_pops[crdc_missing_code(sch_pops$value) != "Not Missing",]
-      incomplete_enrollment$RESERVE_CODE <- crdc_missing_code(incomplete_enrollment$value)
-  } else {
-      incomplete_enrollment <- sch_pops[crdc_missing_code_1516(sch_pops$value) != "Not Missing",]
-      incomplete_enrollment$RESERVE_CODE <- crdc_missing_code_1516(incomplete_enrollment$value)
-  }
+  # Nonbinary counts are dropped from the model data in every wave, so they are
+  # not reported as incomplete either. Waves before 2021-22 have no X cells.
+  sch_pops <- sch_pops |> filter(SEX != "X")
+  codes <- crdc_missing_code_for(year)(sch_pops$value)
+  incomplete_enrollment <- sch_pops[codes != "Not Missing", ]
+  incomplete_enrollment$RESERVE_CODE <- codes[codes != "Not Missing"]
   return(incomplete_enrollment)
 
 }
@@ -1177,6 +1169,32 @@ get_crdc_sch_data <- function(enrollment, year = NULL) {
   return(sch_join_data)
 }
 
+#' CRDC identifier columns, read as character so their leading zeros survive.
+CRDC_ID_COLS <- c("LEAID", "SCHID", "COMBOKEY")
+
+#' Read one CRDC school-level CSV.
+#'
+#' Keeps the ID columns as zero-padded character, and maps the 2023-24
+#' justice-facility flag `SCH_JUST` to the `JJ` name earlier waves use.
+#'
+#' @param path path to the CSV.
+#' @return data frame.
+read_crdc_csv <- function(path) {
+  header <- names(utils::read.csv(path, nrows = 1, check.names = FALSE))
+  ids <- intersect(CRDC_ID_COLS, header)
+  df <- utils::read.csv(path,
+    colClasses = stats::setNames(rep("character", length(ids)), ids))
+  normalize_crdc_names(df)
+}
+
+#' Map CRDC column names that changed between waves onto one vocabulary.
+normalize_crdc_names <- function(df) {
+  if ("SCH_JUST" %in% names(df) && !"JJ" %in% names(df)) {
+    names(df)[names(df) == "SCH_JUST"] <- "JJ"
+  }
+  df
+}
+
 #' Handle CRDC skip and reserve codes
 #'
 #' @param x A vector of values to process for skip/reserve codes
@@ -1196,6 +1214,9 @@ crdc_sub <- function(x) {
   x[x == -11] <- NA # suppressed in 2017-18
   x[x == -12] <- NA # suppressed in 2021-22
   x[x == -13] <- NA
+  # -10 is 2023-24 suppression under EO 14168; it appears only in nonbinary (X)
+  # cells, which are dropped from the model data.
+  x[x == -10] <- NA
   return(x)
 }
 
@@ -1304,6 +1325,34 @@ crdc_missing_code_2122 <- function(x) {
 
 }
 
+#' CRDC 2023-24 reserve codes, from Table 1 of the 2023-24 User's Manual.
+crdc_missing_code_2324 <- function(x) {
+  y <- rep("Not Missing", length(x))
+  y[x == -3] <- "Processing Error"
+  y[x == -5] <- "Action Plan"
+  y[x == -6] <- "Force Certified"
+  y[x == -7] <- "Data are Indeterminable"
+  y[x == -9] <- "Not Applicable / Skipped"
+  y[x == -10] <- "Suppressed (EO 14168)"
+  y[x == -11] <- "Suppressed for Data Quality"
+  y[x == -13] <- "Missing DIND skip logic"
+  return(y)
+}
+
+#' The reserve-code dictionary for one CRDC wave.
+#'
+#' @param year wave, e.g. "23-24".
+#' @return a function mapping values to reserve-code labels.
+crdc_missing_code_for <- function(year) {
+  switch(year,
+    "23-24" = crdc_missing_code_2324,
+    "21-22" = crdc_missing_code_2122,
+    "17-18" = crdc_missing_code,
+    "15-16" = crdc_missing_code_1516,
+    stop("No CRDC reserve-code dictionary for year '", year, "'.")
+  )
+}
+
 
 #' Identify CRDC missing codes for 2015-16 data
 #'
@@ -1383,6 +1432,21 @@ pretty_per <- function (x, ndigit = 1)
 }
 
 
+#' Directory each CRDC wave's public-use zip extracts to, newest first.
+CRDC_WAVE_DIRS <- c(
+  "2023-24" = "2023-24-crdc-data",
+  "2021-22" = "2021-22-crdc-data",
+  "2017-18" = "2017-18-crdc-data-corrected-05242021",
+  "2015-16" = "2015-16-crdc-data"
+)
+
+check_crdc_year <- function(year) {
+  if (length(year) != 1 || !year %in% names(CRDC_WAVE_DIRS)) {
+    stop("Year must be one of: ", paste(names(CRDC_WAVE_DIRS), collapse = ", "))
+  }
+  invisible(year)
+}
+
 #' Canonical CRDC CSV paths per year, relative to `dest_dir`.
 #'
 #' Single source of truth for the file locations the targets pipeline expects.
@@ -1390,18 +1454,16 @@ pretty_per <- function (x, ndigit = 1)
 #' `crdc_data` tibble (asserted by tests/testthat/test-download-paths.R).
 #' Pure: computes paths only, touches no filesystem.
 #'
-#' @param year one of "2021-22", "2017-18", "2015-16".
+#' @param year one of names(CRDC_WAVE_DIRS), e.g. "2023-24".
 #' @param dest_dir extraction root (default "tmp/data").
 #' @return list(enrollment_path, le_path).
 crdc_expected_paths <- function(year, dest_dir = "tmp/data") {
-  valid_years <- c("2021-22", "2017-18", "2015-16")
-  if (!year %in% valid_years) {
-    stop("Year must be one of: ", paste(valid_years, collapse = ", "))
-  }
+  check_crdc_year(year)
   switch(year,
+    "2023-24" = ,
     "2021-22" = list(
-      enrollment_path = file.path(dest_dir, "2021-22-crdc-data", "SCH", "Enrollment.csv"),
-      le_path         = file.path(dest_dir, "2021-22-crdc-data", "SCH", "Referrals and Arrests.csv")
+      enrollment_path = file.path(dest_dir, CRDC_WAVE_DIRS[[year]], "SCH", "Enrollment.csv"),
+      le_path         = file.path(dest_dir, CRDC_WAVE_DIRS[[year]], "SCH", "Referrals and Arrests.csv")
     ),
     "2017-18" = {
       base <- file.path(dest_dir, "2017-18-crdc-data-corrected-05242021",
@@ -1480,10 +1542,7 @@ download_crdc_data <- function(year,
 
   # Validate year up front (fail-fast). crdc_expected_paths() re-checks, but the
   # early guard gives a clear error before any directory/extraction work runs.
-  valid_years <- c("2021-22", "2017-18", "2015-16")
-  if (!year %in% valid_years) {
-    stop("Year must be one of: ", paste(valid_years, collapse = ", "))
-  }
+  check_crdc_year(year)
 
   # Create destination directory if it doesn't exist
   if (!dir.exists(dest_dir)) {
@@ -1492,11 +1551,7 @@ download_crdc_data <- function(year,
   }
 
   # Determine the expected directory name after extraction
-  year_dir <- switch(year,
-    "2021-22" = "2021-22-crdc-data",
-    "2017-18" = "2017-18-crdc-data-corrected-05242021",
-    "2015-16" = "2015-16-crdc-data"
-  )
+  year_dir <- CRDC_WAVE_DIRS[[year]]
 
   extract_dir <- file.path(dest_dir, year_dir)
 
@@ -1635,10 +1690,7 @@ auto_download_crdc_data <- function(year,
                                     timeout = 3600) {
 
   # Validate year parameter
-  valid_years <- c("2021-22", "2017-18", "2015-16")
-  if (!year %in% valid_years) {
-    stop("Year must be one of: ", paste(valid_years, collapse = ", "))
-  }
+  check_crdc_year(year)
 
   # Require explicit acceptance of terms
   if (!accept_terms) {
@@ -1671,6 +1723,9 @@ auto_download_crdc_data <- function(year,
   # Define multiple URL patterns to try
   # These are common patterns - actual URLs may vary
   url_patterns <- list(
+    "2023-24" = c(
+      "https://civilrightsdata.ed.gov/assets/ocr/docs/2023-24-crdc-data.zip"
+    ),
     "2021-22" = c(
       "https://civilrightsdata.ed.gov/assets/ocr/docs/2021-22-crdc-data.zip",
       #"https://civilrightsdata.ed.gov/assets/downloads/2021-22-crdc-data.zip",

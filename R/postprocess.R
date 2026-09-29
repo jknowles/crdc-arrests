@@ -12,7 +12,8 @@ library(dplyr)
 #' @param table_name Name of the database table to write to
 #' @param batch_size Number of rows to process in each batch (memory management)
 #' @param create_table Whether to create/overwrite the table (first call should be TRUE)
-process_target_draws <- function(target_obj, model_id, ndraws, con,
+#' @param recent_year Wave stamped on draws from models fit without a YEAR term.
+process_target_draws <- function(target_obj, model_id, ndraws, con, recent_year,
                                 table_name = "predicted_draws",
                                 batch_size = 25000,
                                 create_table = FALSE) {
@@ -47,7 +48,8 @@ process_target_draws <- function(target_obj, model_id, ndraws, con,
         con = con,
         table_name = table_name,
         batch_size = batch_size,
-        create_table = create_table
+        create_table = create_table,
+        default_year = recent_year
       )
 
       # After first model, subsequent ones append
@@ -74,7 +76,8 @@ process_target_draws <- function(target_obj, model_id, ndraws, con,
       con = con,
       table_name = table_name,
       batch_size = batch_size,
-      create_table = create_table
+      create_table = create_table,
+      default_year = recent_year
     )
   }
 
@@ -83,7 +86,7 @@ process_target_draws <- function(target_obj, model_id, ndraws, con,
 #' Helper function to process a single brms model
 process_single_model_draws <- function(model, model_id, subgroup_id, ndraws, con,
                                      table_name, batch_size, create_table,
-                                     default_year = "21-22") {
+                                     default_year) {
 
   # Get model data and remove any grouping attributes
   model_data <- model$data %>% ungroup()
@@ -176,7 +179,11 @@ parse_demographic_id <- function(model_id) {
 #' @param model_objects Named list of fitted brmsfit objects, passed directly
 #'   from _targets.R. Must not call tar_read_raw() here — forbidden inside a
 #'   running target.
-process_all_targets <- function(model_objects, ndraws = 500, db_path = "export/db/crdc_arrests.duckdb") {
+#' @param recent_year Wave stamped on draws from models fit without a YEAR term
+#'   (m1/m2). Pass RECENT_YEAR; there is deliberately no default.
+process_all_targets <- function(model_objects, recent_year, ndraws = 500,
+                                db_path = "export/db/crdc_arrests.duckdb") {
+  stopifnot(is.character(recent_year), length(recent_year) == 1)
 
   # Connect to DuckDB. Retain the driver in `drv` for the function's lifetime —
   # an anonymous dbConnect(duckdb(), ...) can be GC'd during the long
@@ -202,6 +209,7 @@ process_all_targets <- function(model_objects, ndraws = 500, db_path = "export/d
       model_id = target_name,
       ndraws = ndraws,
       con = con,
+      recent_year = recent_year,
       create_table = create_table
     )
 
