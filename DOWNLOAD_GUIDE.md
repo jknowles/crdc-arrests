@@ -11,10 +11,10 @@ This guide explains how to download Civil Rights Data Collection (CRDC) files fo
 Rscript -e "install.packages('httr2')"
 
 # 2. Run automated download
-Rscript download_crdc_files.R --auto
+Rscript R/download_crdc_files.R --auto
 ```
 
-This will automatically download and extract all three years of data (2021-22, 2017-18, 2015-16).
+This downloads and extracts every wave the pipeline models: 2023-24, 2021-22, 2017-18 and 2015-16. Run it from the repository root.
 
 ## Detailed Instructions
 
@@ -36,13 +36,13 @@ source("R/funs.R")
 
 # Download a single year
 auto_download_crdc_data(
-  year = "2021-22",
+  year = "2023-24",
   dest_dir = "tmp/data",
   accept_terms = TRUE
 )
 
 # Download all years
-for (year in c("2021-22", "2017-18", "2015-16")) {
+for (year in names(CRDC_WAVE_DIRS)) {
   auto_download_crdc_data(
     year = year,
     dest_dir = "tmp/data",
@@ -55,10 +55,10 @@ for (year in c("2021-22", "2017-18", "2015-16")) {
 
 ```bash
 # Automatic mode
-Rscript download_crdc_files.R --auto
+Rscript R/download_crdc_files.R --auto
 
 # Manual mode (if you've already downloaded files)
-Rscript download_crdc_files.R --manual
+Rscript R/download_crdc_files.R --manual
 ```
 
 ### Option 2: Manual Download
@@ -69,18 +69,18 @@ If automated download fails (due to changed URLs, network issues, etc.):
    - Go to: https://civilrightsdata.ed.gov/data
 
 2. **Download each year:**
-   - Select year: 2021-22
+   - Select year: 2023-24
    - Click "Download CSV" for public use files
-   - Save to `~/Downloads/2021-22-crdc-data.zip`
-   - Repeat for 2017-18 and 2015-16
+   - Save to `~/Downloads/2023-24-crdc-data.zip`
+   - Repeat for 2021-22, 2017-18 and 2015-16
 
 3. **Extract files:**
    ```r
    source("R/funs.R")
 
    download_crdc_data(
-     year = "2021-22",
-     zip_file = "~/Downloads/2021-22-crdc-data.zip",
+     year = "2023-24",
+     zip_file = "~/Downloads/2023-24-crdc-data.zip",
      dest_dir = "tmp/data"
    )
    ```
@@ -88,9 +88,12 @@ If automated download fails (due to changed URLs, network issues, etc.):
 ## File Information
 
 ### File Sizes
-- **2021-22**: ~500 MB (compressed)
-- **2017-18**: ~800 MB (compressed)
-- **2015-16**: ~1.5 GB (compressed)
+Compressed zip sizes:
+
+- **2023-24**: ~100 MB
+- **2021-22**: ~790 MB
+- **2017-18**: ~115 MB
+- **2015-16**: ~30 MB
 
 ### Expected Directory Structure
 
@@ -98,6 +101,10 @@ After extraction, you should have:
 
 ```
 tmp/data/
+├── 2023-24-crdc-data/
+│   └── SCH/
+│       ├── Enrollment.csv
+│       └── Referrals and Arrests.csv
 ├── 2021-22-crdc-data/
 │   └── SCH/
 │       ├── Enrollment.csv
@@ -112,7 +119,9 @@ tmp/data/
         └── CRDC 2015-16 School Data.csv
 ```
 
-> The automated `download_crdc_data()` extracts to exactly these paths, which match `_targets.R`. If a future CRDC re-release changes the folder names, update `crdc_expected_paths()` in `R/funs.R` and the `crdc_data` tibble in `_targets.R` together.
+> The automated `download_crdc_data()` extracts to exactly these paths. The pipeline lists its waves in one place, `crdc_waves()` in `R/crdc_waves.R`, and takes each wave's folder from `CRDC_WAVE_DIRS` in `R/funs.R`; `_targets.R` derives everything else from those two. To add a wave, or to follow a re-release that renames a folder, edit those two and the path contract in `tests/testthat/test-download-paths.R`.
+>
+> The pipeline does not read the Appendix Workbooks. It reads the school-ID crosswalk vendored from them in `data/crdc_ncessch_crosswalk.csv`. You need the 2021-22 and 2023-24 workbooks only to rebuild that file with `Rscript data-raw/crdc_crosswalk.R`.
 
 ## Function Reference
 
@@ -121,7 +130,7 @@ tmp/data/
 Automatically downloads and extracts CRDC data files.
 
 **Parameters:**
-- `year`: Character string - "2021-22", "2017-18", or "2015-16"
+- `year`: Character string - one of `names(CRDC_WAVE_DIRS)`: "2023-24", "2021-22", "2017-18" or "2015-16"
 - `dest_dir`: Destination directory (default: "tmp/data")
 - `accept_terms`: Must be TRUE to proceed (default: FALSE)
 - `overwrite`: Overwrite existing files (default: FALSE)
@@ -144,7 +153,7 @@ print(result$enrollment_path)
 Extracts already-downloaded CRDC zip files.
 
 **Parameters:**
-- `year`: Character string - "2021-22", "2017-18", or "2015-16"
+- `year`: Character string - one of `names(CRDC_WAVE_DIRS)`: "2023-24", "2021-22", "2017-18" or "2015-16"
 - `zip_file`: Path to downloaded zip file
 - `dest_dir`: Destination directory (default: "tmp/data")
 - `overwrite`: Overwrite existing files (default: FALSE)
@@ -235,4 +244,4 @@ When using this data, cite:
 
 > U.S. Department of Education, Office for Civil Rights. (Year). *Civil Rights Data Collection*. Washington, DC.
 
-Replace (Year) with the appropriate data year (2022, 2018, or 2016).
+Replace (Year) with the appropriate data year (2024, 2022, 2018 or 2016).
