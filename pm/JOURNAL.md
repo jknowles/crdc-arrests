@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-09-29 · data · CI now runs the reshape tests; outliers go to #22
+
+**Why:** CI never installed tidyr, so testthat skipped all 15 CRDC reshape tests, including #9's reserve-code tests; PR #19's green run did not cover them. Jared judged the 2023-24 state moves normal and kept the Derby and DeKalb 2021-22 outliers as reported, to be documented rather than changed.
+**Obligates:** #22 (outlier analysis); #13's docs list now names the three outliers.
+**Refs:** #10, #20, #22, 1443de6, 744e621
+
 ## 2026-09-29 · data · 2026.1 prep built; QA tables up for review in #20
 
 **Why:** `validate_le()` asserted nothing and the descriptives printed NA after #9, so both had to work before the QA could be trusted. Derby (KS) and DeKalb (IL) report about 2,100 arrests in 2021-22, equal to their referrals, and those values are in the pooled sample; Jared decides before the euler run.
