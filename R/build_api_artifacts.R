@@ -134,8 +134,41 @@ build_api_db <- function(draws_db_path, api_path, enroll_lookup, district_dim,
   on.exit(DBI::dbDisconnect(acon, shutdown = TRUE), add = TRUE, after = FALSE)
   DBI::dbWriteTable(acon, "district_dim", district_dim, overwrite = TRUE)
 
+  DBI::dbWriteTable(acon, "models", api_models_table(), overwrite = TRUE)
+
   write_api_meta(api_path, data_release = data_release)
   invisible(api_path)
+}
+
+#' The model registry the API serves at /models for this release.
+#'
+#' Ids and families come from crdc_model_registry(); this adds what a client
+#' needs to read a model: its sample and formula. m1/m2 fit the recent year
+#' alone, and m3-m5 every wave pooled ("three-year" in 2025.1, when there were
+#' three). Release 2025.1 predates this table and the API serves it a static
+#' copy (api/R/handlers_models.R).
+api_models_table <- function() {
+  reg <- crdc_model_registry()
+  unified <- c(
+    m1 = "ARRESTS|trials(stu_enroll) ~ RACE*SEX + (1|LEAID) + (1|LEA_STATE)",
+    m2 = "ARRESTS|trials(stu_enroll) ~ RACE*SEX + referral_rate + (1|LEAID) + (1|LEA_STATE)",
+    m3 = "ARRESTS|trials(stu_enroll) ~ YEAR + RACE*SEX + (1|LEAID) + (1|LEA_STATE)",
+    m4 = "ARRESTS|trials(stu_enroll) ~ YEAR + RACE*SEX + referral_rate + (1|LEAID) + (1|LEA_STATE)",
+    m5 = "ARRESTS|trials(stu_enroll) ~ YEAR + RACE*SEX + referral_rate + total_referrals + (1|LEAID) + (1|LEA_STATE)")
+  stratified <- c(
+    m1 = "ARRESTS|trials(stu_enroll) ~ 1 + (1|LEAID) + (1|LEA_STATE)  [fit per RACE x SEX]",
+    m2 = "ARRESTS|trials(stu_enroll) ~ referral_rate + (1|LEAID) + (1|LEA_STATE)  [per RACE x SEX]",
+    m3 = "ARRESTS|trials(stu_enroll) ~ YEAR + (1|LEAID) + (1|LEA_STATE)  [per RACE x SEX]",
+    m4 = "ARRESTS|trials(stu_enroll) ~ YEAR + referral_rate + (1|LEAID) + (1|LEA_STATE)  [per RACE x SEX]",
+    m5 = "ARRESTS|trials(stu_enroll) ~ YEAR + referral_rate + total_referrals + (1|LEAID) + (1|LEA_STATE)  [per RACE x SEX]")
+  data.frame(
+    model_id = reg$id,
+    family = reg$group,
+    sample = ifelse(reg$spec %in% c("m1", "m2"), "recent-year", "pooled"),
+    formula = ifelse(reg$group == "unified", unified[reg$spec], stratified[reg$spec]),
+    is_default = reg$spec == "m2",
+    stringsAsFactors = FALSE
+  )
 }
 
 #' Export Hive-partitioned parquet from the big draws DB (retained driver).
