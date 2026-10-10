@@ -27,3 +27,19 @@ test_that("build_api_db writes arrest_summary, state_summary, district_dim, meta
 test_that("duckdb_mem_limit_gb returns a positive integer", {
   expect_true(duckdb_mem_limit_gb() >= 8)
 })
+
+test_that("CRDC_DUCKDB_CAP_GB caps the DuckDB memory limit", {
+  withr::local_envvar(CRDC_DUCKDB_CAP_GB = "")
+  expect_equal(duckdb_cap_gb(), 64L)
+
+  withr::local_envvar(CRDC_DUCKDB_CAP_GB = "32")
+  expect_equal(duckdb_cap_gb(), 32L)
+  expect_lte(duckdb_mem_limit_gb(), 32L)
+})
+
+test_that("CRDC_DUCKDB_CAP_GB rejects values that are not whole GB of at least 4", {
+  for (bad in c("abc", "2", "32GB", "12.5", "-8")) {
+    withr::local_envvar(CRDC_DUCKDB_CAP_GB = bad)
+    expect_error(duckdb_cap_gb(), "CRDC_DUCKDB_CAP_GB")
+  }
+})

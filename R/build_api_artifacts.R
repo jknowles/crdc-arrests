@@ -45,15 +45,32 @@ detect_total_ram_gb <- function() {
 #'     once OOMs the box. Dividing by the co-run count keeps that sum bounded.
 #'   * cap_gb     — this job's working set is small: the per-model chunked export
 #'     ran fine under a ~44 GB limit on a 63 GB box (spilling the rest), so there
-#'     is never a reason to hand a 256 GB machine 179 GB. The cap prevents a
-#'     single instance from greedily ballooning even when RAM is plentiful.
-#'   `memory_limit` is a SPILL THRESHOLD, not a reservation — DuckDB only uses
-#'   what it needs and spills (to its isolated temp dir) beyond the limit.
-duckdb_mem_limit_gb <- function(fraction = 0.7, concurrency = 1L, cap_gb = 64L) {
+#'     is never a reason to hand a 256 GB machine 179 GB. Defaults to
+#'     CRDC_DUCKDB_CAP_GB, or 64; see duckdb_cap_gb().
+#'   `memory_limit` is a SPILL THRESHOLD, not a reservation and not a cap on the
+#'   process. DuckDB spills its buffers (to its isolated temp dir) beyond it, but
+#'   ART indexes and results pulled into R are not counted against it. In the
+#'   2025.1 pre-run test (#11), api_db peaked at 53 GiB under a 30 GiB limit.
+duckdb_mem_limit_gb <- function(fraction = 0.7, concurrency = 1L,
+                                cap_gb = duckdb_cap_gb()) {
   total_gb <- detect_total_ram_gb()
   if (!length(total_gb) || !is.finite(total_gb)) return(8L)
   budget <- floor(total_gb * fraction / max(1L, as.integer(concurrency)))
   max(4L, min(as.integer(cap_gb), as.integer(budget)))
+}
+
+#' Per-instance cap (GB) on the DuckDB memory_limit, from CRDC_DUCKDB_CAP_GB.
+#' Unset or empty means `default`. Read when a target runs, not when _targets.R
+#' loads, so changing it does not invalidate any target.
+duckdb_cap_gb <- function(default = 64L) {
+  raw <- trimws(Sys.getenv("CRDC_DUCKDB_CAP_GB", ""))
+  if (!nzchar(raw)) return(as.integer(default))
+  if (!grepl("^[0-9]+$", raw) || as.integer(raw) < 4L) {
+    stop(sprintf(
+      "CRDC_DUCKDB_CAP_GB must be a whole number of GB, at least 4; got '%s'.",
+      raw), call. = FALSE)
+  }
+  as.integer(raw)
 }
 
 #' Create a process-unique spill subdirectory under `base` so concurrent DuckDB

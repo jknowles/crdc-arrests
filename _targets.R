@@ -619,7 +619,12 @@ list(
         stratified_m5_mod = stratified_m5_mod
       ),
       ndraws = 500,
-      db_path = "export/db/crdc_arrests.duckdb"
+      db_path = "export/db/crdc_arrests.duckdb",
+      # Runs before api_db and draws_parquet, so no other heavy DuckDB job shares
+      # its memory budget. CRDC_DUCKDB_CAP_GB lowers the cap.
+      memory_limit = sprintf("%dGB", duckdb_mem_limit_gb()),
+      threads = 6,
+      temp_dir = "tmp/duckdb_spill"
     )
   ),
 
