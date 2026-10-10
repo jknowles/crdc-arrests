@@ -5,8 +5,11 @@ services:
     restart: unless-stopped
     environment:
       PORT: "8000"
-      API_DB_PATH: /app/data/crdc_api.duckdb
-      DATA_URL: ${DATA_URL}      # pinned HF artifact URL for summary.duckdb
+      API_DATA_DIR: /app/data
+      # Releases to serve; each is fetched from its Hugging Face tag through
+      # DATA_URL_TEMPLATE. Unset Gitea vars fall back to 2025.1 alone.
+      RELEASES: ${RELEASES:-2025.1}
+      DATA_URL_TEMPLATE: ${DATA_URL_TEMPLATE:-https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/civilytics-crdc-arrests-{release}/summary.duckdb}
     expose:
       - "8000"
     networks:

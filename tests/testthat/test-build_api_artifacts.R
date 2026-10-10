@@ -24,6 +24,26 @@ test_that("build_api_db writes arrest_summary, state_summary, district_dim, meta
   expect_equal(rel, "test-release")
 })
 
+test_that("build_api_db writes the models table the API serves /models from", {
+  dbpath <- fixture_draws_db_file("unified_m2_mod")
+  on.exit(unlink(dbpath), add = TRUE)
+  api <- tempfile(fileext = ".duckdb")
+  build_api_db(dbpath, api, fixture_enroll_lookup(), fixture_district_dim(),
+               data_release = "test-release")
+  acon <- DBI::dbConnect(duckdb::duckdb(), dbdir = api, read_only = TRUE)
+  on.exit(DBI::dbDisconnect(acon, shutdown = TRUE), add = TRUE)
+  m <- DBI::dbGetQuery(acon, "SELECT * FROM models")
+  # api/R/releases.R read_models() reads exactly these columns
+  expect_true(all(c("model_id", "family", "sample", "formula", "is_default") %in% names(m)))
+  expect_equal(m$model_id, crdc_model_registry()$id)
+  expect_equal(m$family, crdc_model_registry()$group)
+  # 2026.1 relabels the multi-year sample "pooled"; "three-year" no longer fits
+  expect_setequal(unique(m$sample), c("recent-year", "pooled"))
+  expect_equal(m$sample[grepl("_m[12]_", m$model_id)], rep("recent-year", 4))
+  expect_setequal(m$model_id[m$is_default], c("unified_m2_mod", "stratified_m2_mod"))
+  expect_false(anyNA(m$formula))
+})
+
 test_that("duckdb_mem_limit_gb returns a positive integer", {
   expect_true(duckdb_mem_limit_gb() >= 8)
 })

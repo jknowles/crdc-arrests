@@ -1,4 +1,6 @@
-# Static model registry (from models.md). Default = m2 (recent-year + referral_rate).
+# Release 2025.1's model registry (from models.md), which predates the models
+# table in the API DB. Default = m2 (recent-year + referral_rate). Its "three-year"
+# label is kept as published; 2026.1 calls the same sample "pooled".
 .NAT_BASE <- "ARRESTS|trials(stu_enroll) ~ RACE*SEX + (1|LEAID) + (1|LEA_STATE)"
 .SG_BASE  <- "ARRESTS|trials(stu_enroll) ~ 1 + (1|LEAID) + (1|LEA_STATE)  [fit per RACE x SEX]"
 .MODEL_REGISTRY <- list(
@@ -24,4 +26,8 @@
        formula="ARRESTS|trials(stu_enroll) ~ YEAR + referral_rate + total_referrals + (1|LEAID) + (1|LEA_STATE)  [per RACE x SEX]", is_default=FALSE)
 )
 
-handle_models <- function() ok_envelope(.MODEL_REGISTRY, meta = list(total = 10))
+#' GET /models: the registry the requested release was built with. 2025.1 uses
+#' the static list above; 2026.1 on ship their own `models` table (releases.R).
+handle_models <- function(rel) {
+  release_envelope(rel, rel$models, meta = list(total = length(rel$models)))
+}

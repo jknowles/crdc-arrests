@@ -4,32 +4,47 @@ Base URL: https://crdc-api.civilytics.org/api/v1
 Bayesian small-area estimates of school-based arrest rates from the US DoE Civil
 Rights Data Collection. Cite: Knowles & Miller 2025.
 
-Response envelope: { status, data, error, meta }.
-Enums: race=AM|BL|HI|WH; sex=F|M; year=15-16|17-18|21-22;
+Response envelope: { status, data, error, meta }. meta.data_release names the
+release that answered.
+
+Releases: every data endpoint takes release=<id>|latest (default latest). A
+release is a fixed vintage of the estimates; numbers within one never change, and
+later releases can revise earlier years. Pin release= for reproducible results.
+GET /releases lists each release, its years, and what changed.
+
+Enums: race=AM|BL|HI|WH; sex=F|M; year=a school year in the release (2025.1:
+15-16|17-18|21-22; see /releases);
 model=unified_m1..unified_m5|stratified_m1..stratified_m5 (default unified_m2; request a stratified_* model explicitly for per-student-group fits); interval=50|80|95 (default 95).
 
+District rows carry is_aggregate. From 2026.1, New York City appears both as its
+geographic districts (each with parent_leaid=3620580) and as one citywide row,
+leaid=3620580 with is_aggregate=true. Do not add the citywide row to its
+districts.
+
 Endpoints:
-  GET /estimates?leaid=&state=&race=&sex=&year=&model=&interval=&limit=&page=
-  GET /estimates/{leaid}
-  GET /states?state=&race=&sex=&year=&model=&interval=
-  GET /states/{state}
-  GET /districts?q=&state=    (name/geo lookup -> leaid)
-  GET /models
-  GET /draws?...              (returns HF Parquet shard URL + DuckDB SQL; bulk only)
+  GET /releases
+  GET /estimates?leaid=&state=&race=&sex=&year=&model=&interval=&limit=&page=&release=
+  GET /estimates/{leaid}?release=
+  GET /states?state=&race=&sex=&year=&model=&interval=&release=
+  GET /states/{state}?release=
+  GET /districts?q=&state=&release=    (name/geo lookup -> leaid)
+  GET /models?release=
+  GET /draws?...&release=              (returns HF Parquet shard URL + DuckDB SQL; bulk only)
 
 Example (R):
   library(httr2)
   resp <- request("https://crdc-api.civilytics.org/api/v1/estimates") |>
-    req_url_query(state="TX", race="BL", sex="M", model="unified_m2") |>
+    req_url_query(state="TX", race="BL", sex="M", model="unified_m2", release="2025.1") |>
     req_perform() |> resp_body_json()
 
 Example (Python):
   import requests
   r = requests.get("https://crdc-api.civilytics.org/api/v1/estimates",
-                   params={"state":"TX","race":"BL","sex":"M","model":"unified_m2"}).json()
+                   params={"state":"TX","race":"BL","sex":"M","model":"unified_m2",
+                           "release":"2025.1"}).json()
 
-Raw draws (bulk, DuckDB over Hugging Face):
+Raw draws (bulk, DuckDB over Hugging Face, pinned to a release tag):
   INSTALL httpfs; LOAD httpfs;
   SELECT * FROM read_parquet(
-    'https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/main/parquet/model_id=unified_m2_mod/YEAR=21-22/LEA_STATE=TX/*.parquet',
+    'hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1/parquet/model_id=unified_m2_mod/YEAR=21-22/LEA_STATE=TX/*.parquet',
     hive_partitioning=true);
