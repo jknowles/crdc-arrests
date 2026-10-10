@@ -3,7 +3,9 @@
 
 ALLOWED_RACE  <- c("AM", "BL", "HI", "WH")
 ALLOWED_SEX   <- c("F", "M")
-ALLOWED_YEAR  <- c("15-16", "17-18", "21-22")
+# Years and models depend on the release: a release's years come from its own DB
+# and its models from its registry (releases.R). ALLOWED_MODELS is the 2025.1
+# registry, the default for a caller with no release in hand.
 ALLOWED_MODELS <- c(paste0("unified_m", 1:5, "_mod"), paste0("stratified_m", 1:5, "_mod"))
 ALLOWED_INTERVALS <- c(50L, 80L, 95L)
 LIMIT_CAP <- 1000L
@@ -18,11 +20,16 @@ api_abort <- function(message) {
 }
 
 #' Normalize a model param to a canonical `*_mod` id.
-validate_model <- function(x, default = "unified_m2_mod") {
+validate_model <- function(x, default = "unified_m2_mod", allowed = ALLOWED_MODELS) {
   if (is.null(x) || !nzchar(x)) return(default)
   cand <- if (grepl("_mod$", x)) x else paste0(x, "_mod")
-  if (!cand %in% ALLOWED_MODELS) api_abort(sprintf("Unknown model '%s'.", x))
+  if (!cand %in% allowed) api_abort(sprintf("Unknown model '%s'.", x))
   cand
+}
+
+#' A model id valid for this release, or the release's default.
+validate_release_model <- function(rel, x) {
+  validate_model(x, default = rel$default_model, allowed = rel$model_ids)
 }
 
 validate_interval <- function(x, default = 95L) {

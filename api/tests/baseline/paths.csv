@@ -1,0 +1,16 @@
+name,path,status
+root,/api/v1/,200
+models,/api/v1/models,200
+est_state_al,/api/v1/estimates?state=AL&year=21-22&race=BL&sex=M&limit=5,200
+est_leaid_la_m4,/api/v1/estimates?leaid=0622710&model=unified_m4&year=15-16&interval=80,200
+est_wy_page1,/api/v1/estimates?state=WY&page=1&limit=3,200
+est_path_chicago,/api/v1/estimates/1709930?model=stratified_m2,200
+est_path_miami,/api/v1/estimates/1200390?model=unified_m5&year=17-18&interval=50,200
+states_ca,/api/v1/states?state=CA&year=21-22,200
+states_path_ny,/api/v1/states/NY?model=unified_m5&interval=50&year=15-16,200
+states_hi_page2,/api/v1/states?race=HI&sex=F&year=17-18&model=stratified_m3&limit=4&page=2,200
+districts_chicago,/api/v1/districts?q=Chicago,200
+districts_wy,/api/v1/districts?state=WY&limit=3&offset=2,200
+draws_al,/api/v1/draws?state=AL&race=BL&sex=M&year=21-22&model=unified_m2,200
+err_year_2324,/api/v1/estimates?year=23-24,400
+err_model,/api/v1/estimates?model=bogus,400
