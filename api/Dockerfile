@@ -11,14 +11,16 @@ WORKDIR /app
 COPY R/ /app/R/
 COPY plumber.R /app/plumber.R
 COPY llms.txt /app/llms.txt
-COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+COPY release_notes.json /app/release_notes.json
+COPY entrypoint.sh fetch-releases.sh /app/
+RUN chmod +x /app/entrypoint.sh /app/fetch-releases.sh
 
-# Data is fetched at build/first-run from the pinned data_release artifact,
-# never committed. DATA_URL is provided at build/run.
-ARG DATA_URL=""
-ENV API_DB_PATH=/app/data/crdc_api.duckdb
-ENV DATA_URL=${DATA_URL}
+# Data is fetched at first run from each release's immutable Hugging Face tag,
+# never committed. A release is served only once it is listed in RELEASES, so
+# the default serves 2025.1 alone; add 2026.1 when its tag is published.
+ENV RELEASES=2025.1
+ENV DATA_URL_TEMPLATE=https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/civilytics-crdc-arrests-{release}/summary.duckdb
+ENV API_DATA_DIR=/app/data
 
 EXPOSE 8000
 ENTRYPOINT ["/app/entrypoint.sh"]

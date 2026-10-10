@@ -31,14 +31,22 @@ jobs:
           IMAGE_REF: ${{ vars.IMAGE_REF }}
           SWAG_NETWORK: ${{ vars.SWAG_NETWORK }}
           API_DOMAIN: ${{ vars.API_DOMAIN }}
-          DATA_URL: ${{ secrets.DATA_URL }}
+          # Releases to serve and where their summary DBs live. Both may be left
+          # unset: the compose file then serves 2025.1 alone from its HF tag.
+          RELEASES: ${{ vars.RELEASES }}
+          DATA_URL_TEMPLATE: ${{ vars.DATA_URL_TEMPLATE }}
         run: |
           docker compose -f deploy/docker-compose.yml up -d --force-recreate
 
+      # The container downloads about 258 MB per release before plumber starts,
+      # so allow five minutes, then confirm every configured release loaded.
       - name: Health check
         run: |
-          for i in $(seq 1 30); do
-            if docker exec crdc-api curl -fs localhost:8000/api/v1/health; then exit 0; fi
+          for i in $(seq 1 150); do
+            if docker exec crdc-api curl -fs localhost:8000/api/v1/health; then
+              docker exec crdc-api curl -fs localhost:8000/api/v1/releases; echo
+              exit 0
+            fi
             sleep 2
           done
           echo "health check failed"; docker logs crdc-api; exit 1
