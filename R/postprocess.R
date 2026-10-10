@@ -181,19 +181,33 @@ parse_demographic_id <- function(model_id) {
 #'   running target.
 #' @param recent_year Wave stamped on draws from models fit without a YEAR term
 #'   (m1/m2). Pass RECENT_YEAR; there is deliberately no default.
+#' @param db_path Output DuckDB, deleted and rebuilt on every run.
+#' @param memory_limit,threads,temp_dir DuckDB resource bounds (NULL = defaults);
+#'   see open_draws_con() and duckdb_mem_limit_gb() in R/build_api_artifacts.R.
 process_all_targets <- function(model_objects, recent_year, ndraws = 500,
-                                db_path = "export/db/crdc_arrests.duckdb") {
+                                db_path = "export/db/crdc_arrests.duckdb",
+                                memory_limit = NULL, threads = NULL,
+                                temp_dir = NULL) {
   stopifnot(is.character(recent_year), length(recent_year) == 1)
 
-  # Connect to DuckDB. Retain the driver in `drv` for the function's lifetime —
-  # an anonymous dbConnect(duckdb(), ...) can be GC'd during the long
-  # draws-streaming loop, yielding "Invalid connection". See R/build_api_artifacts.R.
-  drv <- duckdb::duckdb(dbdir = db_path, read_only = FALSE)
-  con <- DBI::dbConnect(drv)
-  on.exit({
-    DBI::dbDisconnect(con, shutdown = TRUE)
-    duckdb::duckdb_shutdown(drv)
-  })
+  # Start from an empty file, as build_api_db() does. The table is rewritten in
+  # full every run, and a reused file keeps the old file's free blocks.
+  dir.create(dirname(db_path), recursive = TRUE, showWarnings = FALSE)
+  unlink(c(db_path, paste0(db_path, ".wal")))
+
+  # Spill to a per-run directory, removed after the connection closes.
+  spill <- make_spill_dir(temp_dir)
+  if (!is.null(spill)) {
+    on.exit(unlink(spill, recursive = TRUE, force = TRUE), add = TRUE, after = FALSE)
+  }
+
+  # open_draws_con() retains the driver for the function's lifetime; an
+  # anonymous dbConnect(duckdb(), ...) can be GC'd during the long
+  # draws-streaming loop, yielding "Invalid connection".
+  h <- open_draws_con(db_path, read_only = FALSE, memory_limit = memory_limit,
+                      threads = threads, temp_dir = spill)
+  on.exit(close_draws_con(h), add = TRUE, after = FALSE)
+  con <- h$con
 
   create_table <- TRUE
 
@@ -220,13 +234,9 @@ process_all_targets <- function(model_objects, recent_year, ndraws = 500,
     gc()
   }
 
-  # Create indices for efficient querying - CLEAN COLUMN NAMES
-  cat("\nCreating database indices...\n")
-  dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_composite_key ON predicted_draws (LEAID, LEA_STATE, YEAR, RACE, SEX)")
-  dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_model_subgroup ON predicted_draws (model_id, subgroup_id)")
-  dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_demographics ON predicted_draws (RACE, SEX)")
-  dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_draw ON predicted_draws (draw_id)")
-  dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_prediction ON predicted_draws (pred)")
+  # No indexes. api_db and draws_parquet scan and aggregate the whole table,
+  # which DuckDB does without them, and an ART index stays in memory outside
+  # memory_limit: the five built through 2025.1 held about 38 GiB (#11).
 
   # Report final statistics
   result <- dbGetQuery(con, "SELECT COUNT(*) as total_rows FROM predicted_draws")
