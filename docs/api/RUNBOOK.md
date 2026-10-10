@@ -80,9 +80,15 @@ If the models are re-run and a new `data_release` is cut:
    `scripts/publish_db.R`.
 3. Re-publish: `Rscript scripts/publish_db.R`, then
    `Rscript scripts/publish_hf.R export/parquet`.
-4. Update `DATA_URL` in Gitea Actions variables/secrets if the HF path
-   changed.
+4. Add the new release to the Gitea Actions variable `RELEASES`, for example
+   `2025.1,2026.1`. The container fetches each release's `summary.duckdb`
+   from its tag through `DATA_URL_TEMPLATE`. Leave that variable unset to use
+   the default Hugging Face template in `deploy/docker-compose.yml`. The old
+   `DATA_URL` secret is no longer read. Add the release's change notes to
+   `api/release_notes.json`.
 5. Push to `main` → Gitea Action redeploys `crdc-api`; re-run the step F
-   checks.
+   checks, and confirm `GET /api/v1/releases` lists the new release as latest.
+   Purge the Cloudflare cache once, because unpinned responses are cached for
+   up to a day.
 6. If `docs/api/*.md` changed (new `data_release`, schema changes): re-publish
    the docs site.
