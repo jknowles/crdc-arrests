@@ -50,6 +50,11 @@ DEV_MODE <- isTRUE(as.logical(Sys.getenv("CRDC_DEV_MODE", "FALSE")))
 # When in DEV_MODE this is greatly increased.
 enroll_cap <- ifelse(DEV_MODE, 5000, 30)
 NITER <- ifelse(DEV_MODE, 500, 3500)
+# unified_m3 runs longer than the shared NITER: at 3,500 iterations its minimum bulk
+# ESS was 98 and its maximum R-hat 1.042 (#31, pm/decisions/0002). Change a single
+# fit's sampling here, never through NITER, which refits all ten models.
+M3_ITER <- ifelse(DEV_MODE, 500, 10000)
+M3_WARMUP <- ifelse(DEV_MODE, 250, 2000)
 ITER_MULTIPLIER <- 2L
 
 # The two heavy DuckDB targets (api_db, draws_parquet) read the same draws DB and
@@ -339,7 +344,8 @@ list(
       seed = 11213,
       prior = make_arrest_priors(),
       sample_prior = TRUE,
-      iter = NITER,
+      iter = M3_ITER,
+      warmup = M3_WARMUP,
       thin = 1,
       control = mod_control,
       chains = NCHAINS,
