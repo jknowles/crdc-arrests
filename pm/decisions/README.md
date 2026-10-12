@@ -8,5 +8,6 @@ The table below is **generated** by `compass:decide`. Do not hand-edit it.
 <!-- compass:begin decisions -->
 | # | Date | Decision | Status |
 |---|---|---|---|
+| [0002](0002-refit-unified-m3-longer-before-publishing-it.md) | 2026-10-12 | Refit unified_m3 longer before publishing it | accepted |
 | [0001](0001-reserve-codes-in-crdc-arrest-and-referral-cells.md) | 2026-09-29 | Reserve codes in CRDC arrest and referral cells | accepted |
 <!-- compass:end decisions -->
