@@ -658,7 +658,7 @@ list(
         api_path      = "export/api/crdc_api.duckdb",
         enroll_lookup = enroll_lookup,
         district_dim  = district_dim,
-        data_release  = "civilytics-crdc-arrests-2025.1",
+        data_release  = "civilytics-crdc-arrests-2026.1",
         memory_limit  = sprintf("%dGB", duckdb_mem_limit_gb(concurrency = DUCKDB_HEAVY_CONCURRENCY)),
         threads       = 6,
         temp_dir      = "tmp/duckdb_spill"
