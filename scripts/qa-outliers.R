@@ -37,8 +37,9 @@ write_qa <- function(df, name) {
 
 # --- 1. LEA-year screen ------------------------------------------------------
 
-# LEA-year totals: the all-students cell of the LEA collapse, which sums
-# reporting cells only, over those cells' enrollment (decision 0001).
+# LEA-year totals: the all-students cell of the LEA collapse (schools offering
+# grade 7 or higher), which sums reporting cells only, over those cells'
+# enrollment (decision 0001).
 lea <- suppressMessages(crdc_lea_collapse(tar_read(combined_model_data))) |>
   filter(RACE == "TOTAL", SEX == "TOTAL") |>
   transmute(YEAR, LEA_STATE, LEAID, LEA_NAME, arrests = ARRESTS,
