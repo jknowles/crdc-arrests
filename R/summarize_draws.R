@@ -50,6 +50,106 @@ hpd_bounds_sql <- function(prob, value_col = "pred",
   )
 }
 
+#' Build draw-wise aggregate districts (today, New York City's 3620580).
+#'
+#' A district_dim row whose `parent_leaid` is set is a child of that aggregate.
+#' Within each draw, the children's predicted counts are summed per year, race,
+#' sex, model and subgroup, so the aggregate's intervals come from the per-draw
+#' totals rather than from summed summaries. A group gets an aggregate only when
+#' every child has draws in it; skipped groups are logged.
+#'
+#' Creates on `draws_con`: `_agg_draws` (aggregate draws), `_agg_enroll`
+#' (enrollment and observed arrests, NA if any child's is NA) and the view
+#' `_draws_all` (predicted_draws plus `_agg_draws`). Requires `enroll_lookup`
+#' to be registered on `draws_con`.
+#'
+#' @param draws_con open DBI connection holding `predicted_draws`.
+#' @param district_dim df from build_district_dim(); no aggregates are built
+#'   when it has no `parent_leaid` column.
+#' @return the number of aggregate groups built, invisibly.
+build_lea_aggregates <- function(draws_con, district_dim) {
+  parents <- if ("parent_leaid" %in% names(district_dim)) {
+    district_dim[!is.na(district_dim$parent_leaid), c("LEAID", "parent_leaid")]
+  } else {
+    data.frame(LEAID = character(), parent_leaid = character())
+  }
+  duckdb::duckdb_register(draws_con, "_lea_parents", parents)
+  on.exit(duckdb::duckdb_unregister(draws_con, "_lea_parents"), add = TRUE)
+
+  modeled <- DBI::dbGetQuery(draws_con,
+    "SELECT DISTINCT LEAID FROM predicted_draws
+      WHERE LEAID IN (SELECT parent_leaid FROM _lea_parents)")$LEAID
+  if (length(modeled))
+    stop("Aggregate LEAID(s) also modeled, so they would be counted twice: ",
+         paste(modeled, collapse = ", "), call. = FALSE)
+
+  keys <- "LEA_STATE, YEAR, RACE, SEX, model_id, subgroup_id"
+  pred_type <- DBI::dbGetQuery(draws_con,
+    "SELECT data_type FROM information_schema.columns
+      WHERE table_name = 'predicted_draws' AND column_name = 'pred'")$data_type
+
+  # Groups in which every child of the aggregate has draws.
+  DBI::dbExecute(draws_con, sprintf("
+    CREATE OR REPLACE TEMP TABLE _agg_groups AS
+    WITH kids AS (
+      SELECT DISTINCT p.parent_leaid AS LEAID, d.LEAID AS child, %s
+      FROM predicted_draws d JOIN _lea_parents p USING (LEAID)),
+    n_kids AS (
+      SELECT parent_leaid AS LEAID, COUNT(*) AS n_children
+      FROM _lea_parents GROUP BY parent_leaid)
+    SELECT LEAID, %s, COUNT(*) AS n_present, MAX(n.n_children) AS n_children
+    FROM kids JOIN n_kids n USING (LEAID)
+    GROUP BY ALL", keys, keys))
+  n <- DBI::dbGetQuery(draws_con, "SELECT
+      COUNT(*) FILTER (WHERE n_present = n_children) AS built,
+      COUNT(*) FILTER (WHERE n_present < n_children) AS skipped
+    FROM _agg_groups")
+  if (n$built + n$skipped > 0)
+    message(sprintf(
+      "build_lea_aggregates: %d aggregate group(s) built, %d group(s) skipped because a child district had no draws.",
+      n$built, n$skipped))
+  DBI::dbExecute(draws_con, "DELETE FROM _agg_groups WHERE n_present < n_children")
+
+  DBI::dbExecute(draws_con, sprintf("
+    CREATE OR REPLACE TEMP TABLE _agg_draws AS
+    SELECT p.parent_leaid AS LEAID, %s, d.draw_id,
+           CAST(SUM(d.pred) AS %s) AS pred, COUNT(*) AS n_rows
+    FROM predicted_draws d
+    JOIN _lea_parents p USING (LEAID)
+    JOIN _agg_groups g ON g.LEAID = p.parent_leaid AND
+      (g.LEA_STATE, g.YEAR, g.RACE, g.SEX, g.model_id, g.subgroup_id) =
+      (d.LEA_STATE, d.YEAR, d.RACE, d.SEX, d.model_id, d.subgroup_id)
+    GROUP BY ALL", paste0("d.", strsplit(keys, ", ")[[1]], collapse = ", "),
+    pred_type))
+  short <- DBI::dbGetQuery(draws_con, "
+    SELECT COUNT(*) AS n FROM _agg_draws a JOIN _agg_groups g
+      USING (LEAID, LEA_STATE, YEAR, RACE, SEX, model_id, subgroup_id)
+    WHERE a.n_rows <> g.n_children")$n
+  if (short > 0)
+    stop(sprintf("build_lea_aggregates: %d aggregate draw(s) do not have one row per child district.",
+                 short), call. = FALSE)
+
+  DBI::dbExecute(draws_con, "
+    CREATE OR REPLACE TEMP TABLE _agg_enroll AS
+    SELECT p.parent_leaid AS LEAID, g.YEAR, g.RACE, g.SEX, g.model_id, g.subgroup_id,
+           CASE WHEN COUNT(e.stu_enroll) = COUNT(*) THEN SUM(e.stu_enroll) END
+             AS stu_enroll,
+           CASE WHEN COUNT(e.observed_arrests) = COUNT(*) THEN SUM(e.observed_arrests) END
+             AS observed_arrests
+    FROM _lea_parents p
+    JOIN _agg_groups g ON g.LEAID = p.parent_leaid
+    LEFT JOIN enroll_lookup e
+      ON e.LEAID = p.LEAID AND e.YEAR = g.YEAR AND e.RACE = g.RACE AND e.SEX = g.SEX
+    GROUP BY ALL")
+
+  DBI::dbExecute(draws_con, sprintf("
+    CREATE OR REPLACE TEMP VIEW _draws_all AS
+    SELECT LEAID, %s, draw_id, pred FROM predicted_draws
+    UNION ALL
+    SELECT LEAID, %s, draw_id, pred FROM _agg_draws", keys, keys))
+  invisible(n$built)
+}
+
 #' Materialize the LEA-level arrest summary into the API DuckDB.
 #'
 #' Computes count median/mean/sd + HPD intervals per group from a draws
@@ -67,6 +167,9 @@ build_arrest_summary <- function(draws_con, enroll_lookup, district_dim,
   duckdb::duckdb_register(draws_con, "enroll_lookup", enroll_lookup)
   on.exit(duckdb::duckdb_unregister(draws_con, "enroll_lookup"), add = TRUE)
 
+  # Summarize the modeled districts and the draw-wise aggregates together.
+  build_lea_aggregates(draws_con, district_dim)
+
   keys <- paste(.GROUP_KEYS, collapse = ", ")
 
   # base per-group stats
@@ -77,7 +180,7 @@ build_arrest_summary <- function(draws_con, enroll_lookup, district_dim,
            quantile_cont(pred, 0.5) AS count_median, -- interpolated median; count_median may be non-integer
            AVG(pred) AS count_mean,
            stddev_samp(pred) AS count_sd
-    FROM predicted_draws GROUP BY %s", keys, keys)
+    FROM _draws_all GROUP BY %s", keys, keys)
   DBI::dbExecute(draws_con, base_sql)
 
   # one HPD temp table per mass
@@ -85,7 +188,7 @@ build_arrest_summary <- function(draws_con, enroll_lookup, district_dim,
   for (p in probs) {
     DBI::dbExecute(draws_con, sprintf(
       "CREATE OR REPLACE TEMP TABLE _hpd_%d AS %s",
-      pct(p), hpd_bounds_sql(p, "pred")))
+      pct(p), hpd_bounds_sql(p, "pred", "_draws_all")))
   }
 
   # assemble: base + hpd masses + enroll + rate derivation
@@ -106,10 +209,14 @@ build_arrest_summary <- function(draws_con, enroll_lookup, district_dim,
     CREATE OR REPLACE TEMP TABLE _summary AS
     WITH joined AS (
       SELECT b.*, %s,
-             e.stu_enroll, e.observed_arrests
+             CASE WHEN a.LEAID IS NULL THEN e.stu_enroll ELSE a.stu_enroll END
+               AS stu_enroll,
+             CASE WHEN a.LEAID IS NULL THEN e.observed_arrests ELSE a.observed_arrests END
+               AS observed_arrests
       FROM _base b
       %s
       LEFT JOIN enroll_lookup e USING (LEAID, YEAR, RACE, SEX)
+      LEFT JOIN _agg_enroll a USING (LEAID, YEAR, RACE, SEX, model_id, subgroup_id)
     )
     SELECT *, %s FROM joined", hpd_cols, hpd_joins, rate_cols)
   DBI::dbExecute(draws_con, assemble_sql)
