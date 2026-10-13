@@ -653,14 +653,24 @@ list(
       LEAID, YEAR, RACE, SEX, stu_enroll,
       observed_arrests = ARRESTS))
   ),
+  # The draws DB as a file. posterior_db returns the same value on every build,
+  # so its readers depend on this target instead: targets hashes the file, and a
+  # rewritten DB re-runs api_db and draws_parquet (#33). The path must match
+  # posterior_db's db_path.
+  tar_target(
+    draws_db,
+    {
+      posterior_db
+      "export/db/crdc_arrests.duckdb"
+    },
+    format = "file"
+  ),
   # arrest_summary + state_summary materialized into the API DuckDB.
-  # depends on posterior_db so the draws DB exists.
   tar_target(
     api_db,
     {
-      posterior_db  # force dependency on the draws DB build
       build_api_db(
-        draws_db_path = "export/db/crdc_arrests.duckdb",
+        draws_db_path = draws_db,
         api_path      = "export/api/crdc_api.duckdb",
         enroll_lookup = enroll_lookup,
         district_dim  = district_dim,
@@ -675,9 +685,8 @@ list(
   tar_target(
     draws_parquet,
     {
-      posterior_db
       build_draws_parquet(
-        draws_db_path = "export/db/crdc_arrests.duckdb",
+        draws_db_path = draws_db,
         out_dir       = "export/parquet",
         memory_limit  = sprintf("%dGB", duckdb_mem_limit_gb(concurrency = DUCKDB_HEAVY_CONCURRENCY)),
         threads       = 6,
