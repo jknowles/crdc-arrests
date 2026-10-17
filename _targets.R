@@ -120,6 +120,7 @@ mod_control <- list(adapt_delta = 0.875, max_treedepth = 12L)
 future::plan(future.callr::callr)
 tar_source("R/funs.R")
 tar_source("R/crdc_waves.R")
+tar_source("R/data_release.R")
 tar_source("R/crosswalk.R")
 # Read in postprocessing functions
 tar_source("R/postprocess.R")
@@ -674,7 +675,7 @@ list(
         api_path      = "export/api/crdc_api.duckdb",
         enroll_lookup = enroll_lookup,
         district_dim  = district_dim,
-        data_release  = "civilytics-crdc-arrests-2026.1",
+        data_release  = DATA_RELEASE,
         memory_limit  = sprintf("%dGB", duckdb_mem_limit_gb(concurrency = DUCKDB_HEAVY_CONCURRENCY)),
         threads       = 6,
         temp_dir      = "tmp/duckdb_spill"

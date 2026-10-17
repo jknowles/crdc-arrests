@@ -2,9 +2,10 @@
 # Publish the compact summary DuckDB to Hugging Face as summary.duckdb.
 # Requires the `hf` CLI + either a WRITE-scoped HF_TOKEN in the environment or a
 # stored `hf auth login` session. Usage: Rscript scripts/publish_db.R
+source("R/data_release.R")
 db <- "export/api/crdc_api.duckdb"
 repo <- "civilytics/crdc-school-arrest-rates"
-release <- "civilytics-crdc-arrests-2025.1"
+release <- DATA_RELEASE
 stopifnot(file.exists(db))
 # Accept either an HF_TOKEN env var or a stored `hf auth login` session (mirrors
 # scripts/publish_hf.R) so the publish works without exporting a token.
