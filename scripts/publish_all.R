@@ -2,7 +2,7 @@
 # Publish a full CRDC release to Hugging Face in one reviewed, idempotent step:
 #   export/parquet/         -> <repo>/parquet        (atomic mirror; orphan shards deleted)
 #   export/api/crdc_api...  -> <repo>/summary.duckdb
-#   export/stages/          -> <repo>/stages
+#   export/stages/          -> <repo>/stages         (atomic mirror; orphan files deleted)
 # all on --revision (default "main"), then create (or move) the release TAG so
 # the pinned `@<release>` reads — crdc_path() default, the API DATA_URL, and the
 # new-user reproduction path — resolve to exactly this publish.
@@ -97,12 +97,14 @@ upload_cmd <- function(src, path_in_repo, extra = "") {
           if (nzchar(extra)) paste0(extra, " ") else "",
           shQuote(sprintf("publish %s -> %s (%s)", path_in_repo, revision, release)))
 }
-# parquet uses --delete '*' so a re-publish removes orphan shards (the same
-# fix as R/export_parquet.R): a plain upload only overwrites same-named files.
+# parquet and stages use --delete '*' so a re-publish removes files that are no
+# longer in the local tree (the same fix as R/export_parquet.R): a plain upload
+# only overwrites same-named files. hf scopes the deletes to the folder being
+# uploaded, so neither upload removes the other's files or summary.duckdb.
 plan <- list(
   parquet = upload_cmd(parquet_dir, "parquet", "--delete '*'"),
   db      = upload_cmd(db, "summary.duckdb"),
-  stages  = upload_cmd(stages_dir, "stages")
+  stages  = upload_cmd(stages_dir, "stages", "--delete '*'")
 )
 
 run <- function(cmd) {
