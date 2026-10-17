@@ -17,9 +17,23 @@ test_that("stage_inputs_artifacts writes the 4 input parquets and returns paths"
   csd <- data.frame(LEAID = "1", name = "x")
   out <- stage_inputs_artifacts(ty, rd, cmd, csd, dir = d)
   expect_setequal(basename(out),
-    c("three_year_data.parquet", "recent_data.parquet",
+    c("multiyear_data.parquet", "recent_data.parquet",
       "combined_model_data.parquet", "combined_sch_data.parquet"))
   expect_true(all(file.exists(out)))
+})
+
+test_that("stage_inputs_artifacts leaves only its own files in inputs/", {
+  d <- tempfile()
+  dir.create(file.path(d, "inputs"), recursive = TRUE)
+  dir.create(file.path(d, "crdc"))
+  # A file an earlier version staged under a name this one no longer writes.
+  writeLines("stale", file.path(d, "inputs", "retired_name.parquet"))
+  writeLines("keep", file.path(d, "crdc", "model_data_y2324.parquet"))
+  frame <- data.frame(LEAID = "1")
+  out <- stage_inputs_artifacts(list(data = frame), list(data = frame), frame, frame,
+                                dir = d)
+  expect_setequal(list.files(file.path(d, "inputs"), full.names = TRUE), out)
+  expect_true(file.exists(file.path(d, "crdc", "model_data_y2324.parquet")))
 })
 
 test_that("stage_crdc_artifacts writes one parquet per named element", {

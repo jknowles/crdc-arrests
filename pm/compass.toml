@@ -27,7 +27,7 @@ docs  = ["docs/api/**", "api/llms.txt"]
 [[workstream]]
 id    = "release"
 title = "Published artifacts: HF dataset, tags, stages"
-paths = ["R/export_parquet.R", "R/publish_stages.R", "R/crdc_path.R",
+paths = ["R/data_release.R", "R/export_parquet.R", "R/publish_stages.R", "R/crdc_path.R",
          "scripts/publish_all.R", "scripts/publish_db.R", "scripts/publish_hf.R",
          "scripts/build_stages_local.R", "scripts/cache-artifacts.sh", "CITATION.cff"]
 docs  = ["docs/hf-dataset-card.md", "docs/data-stages.md", "README.md"]

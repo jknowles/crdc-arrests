@@ -5,7 +5,7 @@
 #' the remote base URL. Does NOT push unless `execute = TRUE` (dry-run by default).
 publish_stages <- function(local_dir = "export/stages",
                            repo = "civilytics/crdc-school-arrest-rates",
-                           revision = "civilytics-crdc-arrests-2025.1",
+                           revision = DATA_RELEASE,
                            message = "Publish staged intermediate artifacts",
                            execute = FALSE) {
   stopifnot(dir.exists(local_dir))

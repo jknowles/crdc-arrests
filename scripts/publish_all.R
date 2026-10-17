@@ -2,7 +2,7 @@
 # Publish a full CRDC release to Hugging Face in one reviewed, idempotent step:
 #   export/parquet/         -> <repo>/parquet        (atomic mirror; orphan shards deleted)
 #   export/api/crdc_api...  -> <repo>/summary.duckdb
-#   export/stages/          -> <repo>/stages
+#   export/stages/          -> <repo>/stages         (atomic mirror; orphan files deleted)
 # all on --revision (default "main"), then create (or move) the release TAG so
 # the pinned `@<release>` reads — crdc_path() default, the API DATA_URL, and the
 # new-user reproduction path — resolve to exactly this publish.
@@ -19,16 +19,17 @@
 #   Rscript scripts/publish_all.R                       # dry-run (print the plan)
 #   Rscript scripts/publish_all.R --execute             # publish + create tag
 #   Rscript scripts/publish_all.R --execute --move-tag  # also repoint an existing tag
-#   Rscript scripts/publish_all.R --release=civilytics-crdc-arrests-2025.2 --execute
+#   Rscript scripts/publish_all.R --release=<tag> --execute  # tag must match the DB's stamp
 #   Rscript scripts/publish_all.R --no-tag --execute    # artifacts only, no tag
 #   Rscript scripts/publish_all.R --revision=dev --no-tag --execute   # stage to a branch
 #
 # Defaults: --repo=civilytics/crdc-school-arrest-rates  --revision=main
 #   --parquet-dir=export/parquet  --db=export/api/crdc_api.duckdb  --stages-dir=export/stages
-#   --release=<meta.data_release read from --db>  (falls back to DEFAULT_RELEASE)
+#   --release=DATA_RELEASE from R/data_release.R. The run stops if the DB's
+#   meta.data_release names a different release.
 
+source("R/data_release.R")
 DEFAULT_REPO    <- "civilytics/crdc-school-arrest-rates"
-DEFAULT_RELEASE <- "civilytics-crdc-arrests-2025.1"
 
 args <- commandArgs(trailingOnly = TRUE)
 has_flag <- function(f) f %in% args
@@ -46,8 +47,9 @@ execute     <- has_flag("--execute")
 move_tag    <- has_flag("--move-tag")
 do_tag      <- !has_flag("--no-tag")
 
-# Resolve the release tag. Default = the data_release stamped into the DB meta,
-# so the tag can never silently drift from what the artifact claims to be.
+# Resolve the release tag: --release, else DATA_RELEASE. publish_release() stops
+# when the DB's meta.data_release disagrees, so the tag can never drift from what
+# the artifact claims to be.
 read_db_release <- function(path) {
   if (!file.exists(path)) return(NA_character_)
   tryCatch({
@@ -57,14 +59,8 @@ read_db_release <- function(path) {
     if (length(v) && nzchar(v)) v[[1]] else NA_character_
   }, error = function(e) NA_character_)
 }
-release <- arg_val("release", {
-  r <- read_db_release(db)
-  if (is.na(r)) {
-    message("NOTE: could not read meta.data_release from ", db,
-            "; defaulting tag to ", DEFAULT_RELEASE)
-    DEFAULT_RELEASE
-  } else r
-})
+release <- publish_release(requested  = arg_val("release", NA_character_),
+                           db_release = read_db_release(db))
 
 # Accept either an HF_TOKEN env var or a stored `hf auth login` session.
 authed <- nzchar(Sys.getenv("HF_TOKEN")) ||
@@ -101,12 +97,14 @@ upload_cmd <- function(src, path_in_repo, extra = "") {
           if (nzchar(extra)) paste0(extra, " ") else "",
           shQuote(sprintf("publish %s -> %s (%s)", path_in_repo, revision, release)))
 }
-# parquet uses --delete '*' so a re-publish removes orphan shards (the same
-# fix as R/export_parquet.R): a plain upload only overwrites same-named files.
+# parquet and stages use --delete '*' so a re-publish removes files that are no
+# longer in the local tree (the same fix as R/export_parquet.R): a plain upload
+# only overwrites same-named files. hf scopes the deletes to the folder being
+# uploaded, so neither upload removes the other's files or summary.duckdb.
 plan <- list(
   parquet = upload_cmd(parquet_dir, "parquet", "--delete '*'"),
   db      = upload_cmd(db, "summary.duckdb"),
-  stages  = upload_cmd(stages_dir, "stages")
+  stages  = upload_cmd(stages_dir, "stages", "--delete '*'")
 )
 
 run <- function(cmd) {
