@@ -30,11 +30,18 @@ stage_write_parquet <- function(df, path) {
 }
 
 #' Materialize the four model-input artifacts (the lists' $data frames).
+#'
+#' inputs/ is emptied first so it holds only these four files: the publish
+#' mirrors stages/ to Hugging Face, and a file left from an earlier name would
+#' be published too. The pooled sample is staged as multiyear_data.parquet, for
+#' every wave it holds. The target keeps the name three_year_data, because
+#' renaming it would refit every model that reads it.
 stage_inputs_artifacts <- function(three_year_data, recent_data,
                                     combined_model_data, combined_sch_data,
                                     dir = "export/stages") {
+  unlink(file.path(dir, "inputs"), recursive = TRUE)
   c(
-    stage_write_parquet(three_year_data$data, file.path(dir, "inputs/three_year_data.parquet")),
+    stage_write_parquet(three_year_data$data, file.path(dir, "inputs/multiyear_data.parquet")),
     stage_write_parquet(recent_data$data,     file.path(dir, "inputs/recent_data.parquet")),
     stage_write_parquet(combined_model_data,  file.path(dir, "inputs/combined_model_data.parquet")),
     stage_write_parquet(combined_sch_data,    file.path(dir, "inputs/combined_sch_data.parquet"))
