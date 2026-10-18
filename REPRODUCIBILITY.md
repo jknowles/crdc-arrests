@@ -46,9 +46,10 @@ brew install pkg-config cairo gdal openssl gettext gcc
 > **gettext and nlme notes** (from the 2026.1 setup on an Apple Silicon Mac):
 >
 > - `data.table` and `nlme` need Homebrew gettext's headers to compile, because the
->   R 4.6.0 installer's `/opt/R/arm64` has none. Put
->   `CPPFLAGS += -I/opt/homebrew/opt/gettext/include` in a Makevars file and point
->   `R_MAKEVARS_USER` at it for the `renv::restore()`.
+>   R 4.6.0 installer's `/opt/R/arm64` has none. Add
+>   `CPPFLAGS += -I/opt/homebrew/opt/gettext/include` to `~/.R/Makevars`, beside the
+>   gfortran lines above. A file named by `R_MAKEVARS_USER` replaces `~/.R/Makevars`
+>   rather than adding to it, so a separate file needs the gfortran lines as well.
 > - The lockfile's `nlme` 3.1-168 compiles Fortran, so it needs the gfortran setup
 >   above. The 2026.1 machine had no gfortran and used the `nlme` 3.1-169 that ships
 >   with R 4.6.0 instead. brms imports `nlme` but does not use it when sampling.
@@ -212,10 +213,12 @@ give 6 chains, so one model at a time on 16 of the 24 cores. Rough guidance:
 | 8 | 32 GB | `CRDC_NTHREADS=8 CRDC_NCHAINS=4` (1 chain at a time) or use `CRDC_DEV_MODE=true` |
 | memory pressure | — | lower `CRDC_CORES`, raise `CRDC_NTHREADS`, or raise `enroll_cap` |
 
-**Rebuild with the run's settings.** `CRDC_CORES` and `CRDC_NTHREADS` feed every
-model target (`cores = NCHAINS`, `threads = threading(NTHREADS)`). Rebuilding anything
-downstream of the models with different values, or with a bare `tar_make()`, marks all
-10 models outdated and refits them. For 2026.1 that means
+**Rebuild with the run's settings.** `CRDC_NTHREADS` and `CRDC_NCHAINS` are part of
+every model target's command (`threads = threading(NTHREADS)`, `chains = NCHAINS`,
+`cores = NCHAINS`). Rebuilding anything downstream of the models with different values,
+or in a shell without them, marks all 10 models outdated and refits them; the same
+values make `tar_outdated()` read correctly. `CRDC_CORES` only sizes the worker pools,
+so it changes how fast a rebuild runs, not what it rebuilds. For 2026.1, run with
 `CRDC_CORES=24 CRDC_NTHREADS=3`.
 
 ### Per-stage resource costs (post-modeling artifact build)
@@ -248,8 +251,9 @@ The 2026.1 release was built in two phases:
 2. **Models, draws and the published artifacts** on the Mac Studio above.
 
 To hand off between them, commit and push `_targets/meta/meta` from the first machine,
-let the `_targets/objects` store finish syncing to the second, then run `tar_make()`
-there with the settings above. Run long jobs in `tmux`, and on macOS under
+let `_targets/objects` and `tmp/data/` finish syncing to the second, then run
+`tar_make()` there with the settings above. `tmp/data/` holds the CRDC files the ingest
+targets track by their contents, so without it those targets read as outdated. Run long jobs in `tmux`, and on macOS under
 `caffeinate`, so that a closed terminal or a sleeping machine does not stop the run.
 
 ## Determinism

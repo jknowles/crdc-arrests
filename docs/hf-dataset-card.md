@@ -35,10 +35,11 @@ and name the release you used.
 
 2026.1 adds the 2023-24 CRDC, and it also changes the 2015-16 to 2021-22 numbers:
 
-- **A school that did not report arrests is now missing, not zero.** Schools under a
-  CRDC action plan or force certification (reserve codes `-5` and `-6`) used to count as
-  schools with no arrests. They are now left out of both the arrest count and the
-  enrollment it is divided by.
+- **A school that did not report arrests is now missing, not zero.** 2025.1 read every
+  CRDC reserve code as zero arrests, so a school under an action plan (`-5`) or force
+  certification (`-6`) counted as a school with no arrests. Every code except `-9` (not
+  applicable) is now missing, and a missing school is left out of both the arrest count
+  and the enrollment it is divided by.
 - **New York City is in.** CRDC and the NCES Common Core of Data file the city's
   schools under different IDs, so 2025.1 lost them in every wave. 2026.1 matches them
   through the CRDC Appendix K crosswalk. The city is modeled as its 33 geographic
@@ -61,7 +62,7 @@ Two limits of this release, documented in full in the
 
 | Path | Description |
 |------|-------------|
-| `summary.duckdb` | Compact DuckDB (325 MB). `arrest_summary` (LEA grain, 2,912,972 rows), `state_summary` (draw-wise population aggregate, 11,424 rows), `district_dim` (names and geography), `models` (the release's model registry) and `meta`. Powers the live API. |
+| `summary.duckdb` | Compact DuckDB (325 MB). `arrest_summary` (LEA grain, 2,912,972 rows), `state_summary` (draw-wise population aggregate, 11,424 rows), `district_dim` (names, geography, and New York City's `parent_leaid` / `is_aggregate`), `models` (the release's model registry) and `meta`. Powers the live API. |
 | `parquet/` | The raw posterior draws (500 per group) as Hive-partitioned Parquet, partitioned by `model_id / YEAR / LEA_STATE` and sorted within shard by `(LEAID, RACE, SEX)`. 1,830 shards, 1.7 GB. |
 | `stages/` | Pipeline intermediates that rebuild the reports without refitting: the model inputs, per-wave CRDC files, diagnostics and the five unified fits (6.5 GB of the 7 GB). See [data stages](https://github.com/jknowles/crdc-arrests/blob/main/docs/data-stages.md). |
 
@@ -74,10 +75,10 @@ Two limits of this release, documented in full in the
 - Estimates include count + rate point estimates and **HPD intervals at 50 / 80 / 95%**.
 - State summaries are a **draw-wise population aggregate** (sum across LEAs within each posterior draw), distinct from the model's `(1|LEA_STATE)` random effect.
 - **New York City** appears twice in 2021-22 and 2023-24: as its 33 geographic
-  districts, each with `parent_leaid = 3620580`, and as one citywide row with
-  `LEAID = 3620580` and `is_aggregate = TRUE`. The citywide row's draws are the
-  districts' draws summed draw-wise, so adding it to its districts counts the city
-  twice.
+  districts and as one citywide row, `LEAID = 3620580`. `district_dim` marks them: each
+  district has `parent_leaid = 3620580`, and the citywide row has `is_aggregate = TRUE`.
+  The API adds both fields to its rows. The citywide row's draws are the districts'
+  draws summed draw-wise, so adding it to its districts counts the city twice.
 
 ## Quick start (DuckDB)
 
@@ -99,7 +100,7 @@ LIMIT 20;
 
 ## Live API & documentation
 
-- **API:** https://crdc-api.civilytics.org (OpenAPI/Swagger at `/api/v1/__docs__/`, machine guide at `/api/v1/llms.txt`). Every endpoint takes `release=2025.1` or `release=2026.1`; the default is the latest.
+- **API:** https://crdc-api.civilytics.org (OpenAPI/Swagger at `/api/v1/__docs__/`, machine guide at `/api/v1/llms.txt`). Every data endpoint takes `release=2025.1` or `release=2026.1`; the default is the latest.
 - **Docs + data dictionary:** https://pages.civilytics.org/crdc-arrests
 
 ## Source data

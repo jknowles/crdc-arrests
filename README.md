@@ -184,15 +184,19 @@ your machine architecture, but the code below should help.
 
    ```r
    # we recommend running this in a fresh R session or restarting your current session
-  install.packages("cmdstanr", repos = c('https://stan-dev.r-universe.dev', getOption("repos")))
+   install.packages("cmdstanr", repos = c('https://stan-dev.r-universe.dev', getOption("repos")))
    library(cmdstanr)
-   install_cmdstan()
-   cpp_options = list("CXXFLAGS += -march=native -mtune=native -DEIGEN_USE_BLAS -DEIGEN_USE_LAPACKE", "LDLIBS += -lblas -llapack -llapacke")
-   cmdstanr::cmdstan_make_local(cpp_options = cpp_options, append = TRUE)
+   install_cmdstan(version = "2.37.0")
+   # Threading is the only setting the models need; see REPRODUCIBILITY.md
+   cmdstanr::cmdstan_make_local(cpp_options = list("STAN_THREADS=true"), append = TRUE)
    cmdstanr::rebuild_cmdstan()
    # Verify installation
    cmdstan_path()  # should point to ~/.cmdstan/
    ```
+
+   Leave out `-march=native`, `-ffast-math` and `STAN_CPP_OPTIMS`:
+   [REPRODUCIBILITY.md](REPRODUCIBILITY.md#cmdstan-compiler-flags) records each one
+   crashing the sampler on full-data fits.
 
 
 ### Enable development mode

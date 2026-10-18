@@ -53,19 +53,20 @@ downloads. Sizes are release 2026.1's.
 
 | Artifact | Source target | Grain | Consumed by |
 |---|---|---|---|
-| `multiyear_data.parquet` | `three_year_data$data` | LEA × YEAR × RACE × SEX (four waves pooled, restricted) | supplement, social |
-| `recent_data.parquet` | `recent_data$data` | LEA × RACE × SEX (2023-24 restricted) | supplement, social |
+| `multiyear_data.parquet` | `three_year_data$data` | LEA × YEAR × RACE × SEX (four waves pooled, restricted) | white paper, supplement, social |
+| `recent_data.parquet` | `recent_data$data` | LEA × RACE × SEX (2023-24 restricted) | white paper, supplement, social |
 | `combined_model_data.parquet` | `combined_model_data` | school × YEAR × RACE × SEX (four waves combined) | supplement, social |
 | `combined_sch_data.parquet` | `combined_sch_data` | school × YEAR (CCD, four waves) | social |
 
 `multiyear_data.parquet` is the pooled sample. 2025.1 names the same file
-`three_year_data.parquet`, because it pooled three waves; the target keeps that name.
+`three_year_data.parquet`, because it pooled three waves; the target keeps that name, and
+the documents, which read 2025.1, read that file.
 
 ### `stages/crdc/` — raw/intermediate CRDC (355 MB)
 
 | Artifact (×4 years where suffixed) | Source target | Consumed by |
 |---|---|---|
-| `full_crdc_data_{y2324,y2122,y1718,y1516}.parquet` | `full_crdc_data_*` | supplement, social |
+| `full_crdc_data_{y2324,y2122,y1718,y1516}.parquet` | `full_crdc_data_*` | white paper (y2122), supplement, social |
 | `model_data_{…}.parquet` | `model_data_*` | supplement, annual/model descriptives |
 | `popcounts_{…}.parquet` | `popcounts_*` | supplement |
 | `schenrollraw_{…}.parquet` | `schenrollraw_*` | supplement |
@@ -80,7 +81,7 @@ downloads. Sizes are release 2026.1's.
 | column | meaning |
 |---|---|
 | `NCESSCH` | the NCES school ID the school joins CCD on |
-| `crdc_leaid`, `crdc_lea_name` | the LEA CRDC reported; `LEAID` is the CCD district the school joined to |
+| `crdc_leaid`, `crdc_lea_name` | the LEA CRDC reported. For New York City's schools `LEAID` is the CCD geographic district; every other school keeps CRDC's LEAID |
 | `arr_enroll`, `ref_enroll` | enrollment of the cells that reported arrests, and referrals |
 
 `SCHID` is character in every staged file.
@@ -93,7 +94,7 @@ downloads. Sizes are release 2026.1's.
 | `enroll_all` | every student |
 | `ref_enroll` | enrollment of the cells that reported referrals |
 | `share_enroll_reported` | `stu_enroll / enroll_all` |
-| `total_referrals` | NA for an LEA-year with any referral cell missing |
+| `referral_rate`, `total_referrals` | on the `log1p` scale, as the models take them. `total_referrals` is NA for an LEA-year with any referral cell missing |
 
 The rules for reserve codes, which decide which cells count as reported, are in the
 [data dictionary](api/data-dictionary.md#reserve-codes-and-missing-reports) and decision
@@ -118,13 +119,14 @@ districts.
   keep their CRDC LEAID.
 - Head Start and pre-K programs filed against a host school's NCES ID are not joined:
   40 to 112 a wave.
-- `data/qa/crosswalk_match.csv` holds these counts.
+- `data/qa/crosswalk_match.csv` holds the table above and the Head Start count
+  (`skipped_sibling`).
 
 ### `stages/diagnostics/` — model diagnostics (small)
 
 | Artifact | Source | Notes | Consumed by |
 |---|---|---|---|
-| `model_stats.parquet` | `calculate_model_stats()` over all 10 models | per-model convergence/runtime stats; `model_id` + registry `model_label` ("Unified (m#)" / "Stratified (m#)"); stratified models contribute their per-group rows | supplement (model-stats tables) |
+| `model_stats.parquet` | `calculate_model_stats()` over all 10 models | per-model convergence/runtime stats; `model_id` + registry `model_label` ("Unified (m#)" / "Stratified (m#)"); stratified models contribute their per-group rows | white paper, supplement (model-stats tables) |
 | `hmc_diagnostics.parquet` | unified fits' sampler diagnostics | divergences / max-treedepth / E-BFMI per unified model | supplement (HMC fallback) |
 
 ### `stages/models/` — unified fits (6.5 GB, optional)

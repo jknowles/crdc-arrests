@@ -5,7 +5,8 @@ what was done; see "Re-launch / re-deploy" at the bottom for the steps to
 repeat after a model re-run or a `data_release` bump.
 
 Locked decisions: HF dataset **public** (container fetches `summary.duckdb`
-with no auth); `data_release` = `civilytics-crdc-arrests-2025.1`; API at
+with no auth); launched with `data_release` = `civilytics-crdc-arrests-2025.1`, and
+each later release adds its own tag and is served beside it (see Re-launch); API at
 `crdc-api.civilytics.org`; docs at `pages.civilytics.org/crdc-arrests`;
 default model `unified_m2`. Remotes: `origin` is Gitea, which holds every branch
 and pull request and runs the deploy. A separate `github` remote takes `main` only,
@@ -83,18 +84,28 @@ finish syncing `_targets/objects`.
    never reused or moved.
 2. **Build on euler** in `tmux` under `caffeinate`, with the run's settings — for
    2026.1, `CRDC_CORES=24 CRDC_NTHREADS=3 CRDC_DUCKDB_CAP_GB=32`. Commit
-   `_targets/meta/meta`; `tar_outdated()` should then be empty.
-3. **Upload the dataset card** before tagging, so the tag carries it:
+   `_targets/meta/meta`. Run with the same `CRDC_NTHREADS` and `CRDC_NCHAINS`,
+   `tar_outdated()` should then be empty; in a shell without them it lists all ten
+   models.
+3. **Check convergence** before anything is tagged, in
+   `export/stages/diagnostics/model_stats.parquet` (`worst_rhat`, `min_bulk_ess`) and
+   `hmc_diagnostics.parquet`. The bar is R-hat below 1.01 and bulk ESS above 400
+   (decision 0002). A fit that misses it is published only with its own decision record
+   naming the parameters and the disclosure, as decision 0003 did for 2026.1, and the
+   change notes in step 6 carry that disclosure.
+4. **Update the dataset card** in `docs/hf-dataset-card.md` for the new release (its
+   release id, years and example URLs), then upload it before tagging, so the tag
+   carries it:
    `hf upload civilytics/crdc-school-arrest-rates docs/hf-dataset-card.md README.md --repo-type=dataset`.
-4. **Publish:** `Rscript scripts/publish_all.R` prints the uploads and the tag; rerun
+5. **Publish:** `Rscript scripts/publish_all.R` prints the uploads and the tag; rerun
    it with `--execute`. It mirrors `export/parquet/` and `export/stages/` to `main`,
-   deleting files that are gone locally, uploads `summary.duckdb`, and creates the
-   tag. It stops if the API DB's `meta.data_release` is not `DATA_RELEASE`. It needs
+   deleting files gone locally from those two folders only, uploads `summary.duckdb`,
+   and creates the tag. The card and earlier tags are untouched. It stops if the API DB's `meta.data_release` is not `DATA_RELEASE`. It needs
    the `hf` CLI (`uv tool install huggingface_hub` on euler) and a write token from
    `hf auth login`.
-5. **Write the change notes** for the release in `api/release_notes.json`. They say
+6. **Write the change notes** for the release in `api/release_notes.json`. They say
    which earlier years' numbers moved, and why.
-6. **Redeploy, after the tag exists.** The container fetches each release's
+7. **Redeploy, after the tag exists.** The container fetches each release's
    `summary.duckdb` from its tag when it starts. A release whose tag is missing fails
    the fetch, the health check fails, and the API stays down. Add the release to the
    Gitea Actions variable `RELEASES`, for example `2025.1,2026.1`. Leave
@@ -103,9 +114,10 @@ finish syncing `_targets/objects`.
    merge the pull request that changes `api/**`, or run the `deploy-api` workflow by
    hand. Re-run the step F checks, and confirm that `GET /api/v1/releases` lists the
    new release as latest.
-7. **Purge the Cloudflare cache** once, because unpinned responses are cached for up to
+8. **Purge the Cloudflare cache** once, because unpinned responses are cached for up to
    a day.
-8. **Publish the docs site** with `Rscript scripts/publish_docs.R` if `docs/api/*.md`
-   changed.
-9. **Release to GitHub** with `git push github`, which publishes `main`. Jared does this,
+9. **Publish the docs site** with `Rscript scripts/publish_docs.R` after editing
+   `docs/api/index.md` or `docs/api/data-dictionary.md`, the two pages it renders. A new
+   page has to be added to the `pages` list in the script.
+10. **Release to GitHub** with `git push github`, which publishes `main`. Jared does this,
    or an agent when he asks.
