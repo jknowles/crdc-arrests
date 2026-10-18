@@ -1,10 +1,10 @@
 cff-version: 1.2.0
-message: "If you use these estimates, this pipeline, or the published dataset, please cite the work below."
+message: "If you use these estimates, this pipeline, or the published dataset, please cite the white paper below and name the data release you used, for example civilytics-crdc-arrests-2026.1."
 title: "Equity Analysis at a Large Scale: Using Small Area Estimation to Get the Most from the CRDC School Arrest Data"
 abstract: >-
-  Bayesian small-area estimates of school-based arrest rates from the US
-  Department of Education's Civil Rights Data Collection (2015-16, 2017-18, and
-  2021-22). School-based arrests are rare and unevenly reported: the most common
+  Bayesian small-area estimates of school-based arrest rates from the U.S.
+  Department of Education's Civil Rights Data Collection (2015-16, 2017-18,
+  2021-22 and 2023-24). School-based arrests are rare and unevenly reported: the most common
   district count is zero, and a classical confidence interval around a rare rate
   is too wide to compare districts with. We fit ten Bayesian hierarchical
   specifications and show that small area estimation narrows those intervals
@@ -23,8 +23,8 @@ authors:
 repository-code: "https://github.com/jknowles/crdc-arrests"
 url: "https://www.civilytics.com/portfolio/equity-analysis-at-a-large-scale/"
 license: GPL-3.0-or-later
-date-released: "2025-09-01"
-version: "2025.1"
+date-released: "2026-10-18"
+version: "2026.1"
 keywords:
   - Bayesian hierarchical models
   - small area estimation
@@ -46,3 +46,18 @@ references:
       - name: "Civilytics Consulting"
     notes: "Published dataset of posterior draws and summaries."
     url: "https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates"
+preferred-citation:
+  type: report
+  title: "Equity Analysis at a Large Scale: Using Small Area Estimation to Get the Most from the CRDC School Arrest Data"
+  authors:
+    - family-names: Knowles
+      given-names: Jared E.
+      affiliation: Civilytics Consulting
+    - family-names: Miller
+      given-names: Hannah
+      affiliation: Civilytics Consulting
+  institution:
+    name: Civilytics Consulting
+  year: 2025
+  url: "https://www.civilytics.com/portfolio/equity-analysis-at-a-large-scale/"
+  notes: "Describes data release 2025.1. Release 2026.1's estimates are preliminary."
