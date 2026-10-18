@@ -35,7 +35,7 @@ close_draws_view <- function(h) {
 crdc_cached_path <- function(rel) {
   base <- crdc_artifacts_base()
   p <- if (!grepl("^(hf://|https://|s3://)", base)) file.path(base, rel)
-       else file.path(crdc_cache_dir(), rel)
+       else .crdc_cache_path(base, rel)
   if (file.exists(p) || dir.exists(p)) p else NA_character_
 }
 

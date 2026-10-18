@@ -40,9 +40,16 @@ test_that("crdc_cached_path returns local path if present, NA otherwise, never d
     expect_equal(crdc_cached_path("stages/models/unified_m2.qs2"), p)      # present
   })
   # remote base, nothing cached -> NA (and no network touched)
-  withr::with_envvar(c(CRDC_ARTIFACTS = "hf://datasets/x/y@z",
-                       CRDC_CACHE = tempfile()), {
+  cache <- tempfile()
+  withr::with_envvar(c(CRDC_ARTIFACTS = "hf://datasets/x/y@z", CRDC_CACHE = cache), {
     expect_true(is.na(crdc_cached_path("stages/models/unified_m2.qs2")))
+    # another release's copy is not this release's (#42)
+    other <- file.path(cache, "w", "stages/models/unified_m2.qs2")
+    dir.create(dirname(other), recursive = TRUE); writeLines("x", other)
+    expect_true(is.na(crdc_cached_path("stages/models/unified_m2.qs2")))
+    p <- file.path(cache, "z", "stages/models/unified_m2.qs2")
+    dir.create(dirname(p), recursive = TRUE); writeLines("x", p)
+    expect_equal(crdc_cached_path("stages/models/unified_m2.qs2"), p)
   })
 })
 

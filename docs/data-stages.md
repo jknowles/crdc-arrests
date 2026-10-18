@@ -10,9 +10,8 @@ All published artifacts live on the Hugging Face dataset
 **`civilytics/crdc-school-arrest-rates`**, one tag per data release. The latest is
 `civilytics-crdc-arrests-2026.1`. The documents in this repository read
 `civilytics-crdc-arrests-2025.1`, the release the white paper describes, through
-`crdc_path()` (see [`REPRODUCIBILITY.md`](../REPRODUCIBILITY.md)): set
-`CRDC_ARTIFACTS=export` to read locally (owner), or leave the default `hf://…` (new
-user; big objects cache on first use).
+`crdc_path()` (see [`REPRODUCIBILITY.md`](../REPRODUCIBILITY.md)). They read it from
+Hugging Face whatever `export/` holds, and big objects cache locally on first use.
 
 ## Pipeline stages → artifacts
 

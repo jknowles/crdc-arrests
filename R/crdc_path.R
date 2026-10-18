@@ -4,9 +4,26 @@
 #' `download.file()`. Big objects (draws parquet tree, unified-fit qs2) are cached
 #' locally on first use; small objects resolve to the remote URI for direct
 #' (range) reads. This resolves a path + caches — it does NOT read data.
+CRDC_HF_DATASET <- "hf://datasets/civilytics/crdc-school-arrest-rates"
+
+# The release the reports read. white_paper.qmd, supplement.qmd and
+# social_media_posts.qmd describe 2025.1, the release the white paper was vetted
+# against, whatever export/ holds. Re-pointing them is a deliberate change (#42).
+REPORT_RELEASE <- "civilytics-crdc-arrests-2025.1"
+
 crdc_artifacts_base <- function() {
-  Sys.getenv("CRDC_ARTIFACTS",
-             "hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1")
+  Sys.getenv("CRDC_ARTIFACTS", paste0(CRDC_HF_DATASET, "@", REPORT_RELEASE))
+}
+
+#' Point this R session's artifact reads at REPORT_RELEASE on Hugging Face.
+#'
+#' The pinned reports call this before their first read, so a render reads 2025.1
+#' even when CRDC_ARTIFACTS names a local export/ that holds a newer build.
+#' R/check_read_contract.R checks that they do.
+crdc_use_report_release <- function() {
+  base <- paste0(CRDC_HF_DATASET, "@", REPORT_RELEASE)
+  Sys.setenv(CRDC_ARTIFACTS = base)
+  invisible(base)
 }
 
 crdc_cache_dir <- function() {
@@ -16,6 +33,18 @@ crdc_cache_dir <- function() {
 # Big objects to cache locally: the draws tree and the unified-fit qs2 files.
 .crdc_is_big <- function(rel) {
   grepl("^parquet(/|$)", rel) || grepl("^stages/models/", rel)
+}
+
+# The revision an hf:// base names, or "main" when it names none.
+.crdc_revision <- function(base) {
+  m <- regmatches(base, regexec("@([^/]+)$", base))[[1]]
+  if (length(m) == 2) m[2] else "main"
+}
+
+# Where a big object from a remote base is cached. Copies are kept per revision,
+# so a file cached from one release is never served for another.
+.crdc_cache_path <- function(base, rel) {
+  file.path(crdc_cache_dir(), .crdc_revision(base), rel)
 }
 
 # Convert an hf:// dataset base (optionally "@revision") + rel to an https
@@ -93,7 +122,7 @@ crdc_path <- function(rel) {
     return(paste0(base, "/", rel))
   }
   # Remote big object: ensure cached, return local path.
-  local <- file.path(crdc_cache_dir(), rel)
+  local <- .crdc_cache_path(base, rel)
   if (file.exists(local) || dir.exists(local)) return(local)
   dir.create(dirname(local), recursive = TRUE, showWarnings = FALSE)
   if (grepl("^parquet(/|$)", rel)) {

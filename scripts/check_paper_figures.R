@@ -13,7 +13,9 @@
 # budgets, theme font sizes -- need an iterate-and-measure loop.
 #
 # Usage:
-#   CRDC_ARTIFACTS=export Rscript scripts/check_paper_figures.R [outdir]
+#   Rscript scripts/check_paper_figures.R [outdir]
+#
+# Reads release 2025.1 from Hugging Face, as the white paper does.
 #
 # Writes PNGs at the same dimensions the .qmd chunks request, then reports a
 # table. Nothing here writes into export/figures -- the paper owns that path.
@@ -25,6 +27,7 @@ suppressMessages({
 })
 source("R/funs.R"); source("R/crdc_path.R")
 source("R/model_registry.R"); source("R/paper_figures.R")
+crdc_use_report_release()
 
 outdir <- commandArgs(trailingOnly = TRUE)[1]
 if (is.na(outdir)) outdir <- file.path(tempdir(), "figcheck")

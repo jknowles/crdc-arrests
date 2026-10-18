@@ -79,16 +79,11 @@ source("R/spatial_utils.R")
 source("R/crdc_path.R"); source("R/model_registry.R"); source("R/paper_figures.R")
 source("R/branding.R")  # cv_stamp_logo_png(): Civilytics logo on table PNGs
 
-# Owner convenience for interactive chunk runs: if CRDC_ARTIFACTS is unset and a
-# local artifact store is present, resolve locally instead of hitting hf:// (which
-# rate-limits, HTTP 429). A new user without a local "export/" still gets the hf://
-# default. The render scripts set CRDC_ARTIFACTS=export explicitly.
-if (Sys.getenv("CRDC_ARTIFACTS") == "" && dir.exists("export/parquet")) {
-  Sys.setenv(CRDC_ARTIFACTS = "export")
-}
+# Read release 2025.1 from Hugging Face, whatever export/ holds. The big files cache
+# locally on first use; set HF_TOKEN for the higher rate limit (HTTP 429).
+crdc_use_report_release()
 
-# predicted_draws VIEW over the PUBLISHED draws parquet (CRDC_ARTIFACTS selects
-# local "export" for the owner, hf:// for a new user). Existing
+# predicted_draws VIEW over the published draws parquet. Existing
 # get_prediction_summary(con, ...) calls work unchanged.
 h <- open_draws_view(); con <- h$con
 

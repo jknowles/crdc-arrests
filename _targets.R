@@ -739,21 +739,18 @@ list(
   ),
 
   # --- Subsystem 3: reproducible render targets (cue=never; explicit renders only).
-  # When built via tar_make() the docs read from local export/ (CRDC_ARTIFACTS set
-  # to "export" inside the command). For standalone re-renders outside the pipeline,
-  # set CRDC_ARTIFACTS=hf://datasets/... in the environment before calling quarto.
+  # The three reports read release 2025.1 from Hugging Face whatever export/ holds:
+  # each calls crdc_use_report_release() before its first read (#42). So they
+  # depend on no local artifact, and building one never builds the pipeline.
   tar_target(
     white_paper,
     {
-      force(stage_inputs); force(stage_crdc)
-      force(model_stats_artifact); force(draws_parquet)
       # output_format is pinned because white_paper.qmd now declares three
       # formats (html, pdf, hugo-md). Without it quarto renders all three and
       # then rejects output_file as ambiguous. The PDF and the Hugo markdown are
       # built on demand by scripts/publish_white_paper.R, not by this target.
-      withr::with_envvar(c(CRDC_ARTIFACTS = "export"),
-        quarto::quarto_render("white_paper.qmd", output_format = "html",
-                              output_file = "white_paper.html"))
+      quarto::quarto_render("white_paper.qmd", output_format = "html",
+                            output_file = "white_paper.html")
       "white_paper.html"
     },
     format = "file",
@@ -762,16 +759,12 @@ list(
   tar_target(
     supplement,
     {
-      force(stage_inputs); force(stage_crdc)
-      force(model_stats_artifact); force(hmc_diagnostics_artifact)
-      force(unified_fits_artifact); force(draws_parquet)
       # output_format is pinned because supplement.qmd now declares two formats
       # (html, hugo-md). Without it quarto renders both and then rejects
       # output_file as ambiguous. The Hugo markdown is built on demand by
       # scripts/publish_supplement.R, not by this target.
-      withr::with_envvar(c(CRDC_ARTIFACTS = "export"),
-        quarto::quarto_render("supplement.qmd", output_format = "html",
-                              output_file = "supplement.html"))
+      quarto::quarto_render("supplement.qmd", output_format = "html",
+                            output_file = "supplement.html")
       "supplement.html"
     },
     format = "file",
@@ -780,10 +773,8 @@ list(
   tar_target(
     social_media_posts,
     {
-      force(stage_inputs); force(stage_crdc); force(draws_parquet)
-      withr::with_envvar(c(CRDC_ARTIFACTS = "export"),
-        quarto::quarto_render("social_media_posts.qmd",
-          output_file = "social_media_posts.html"))
+      quarto::quarto_render("social_media_posts.qmd",
+                            output_file = "social_media_posts.html")
       "social_media_posts.html"
     },
     format = "file",
