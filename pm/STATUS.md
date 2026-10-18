@@ -7,20 +7,19 @@
 
 ## Where this stands
 
-Release 2026.1 is built and checked on euler and waits only on the upload. The release string is now set once, in `R/data_release.R`, and the pooled model inputs are staged as `multiyear_data.parquet`. #13 holds the upload, the API redeploy and the docs pass. The upload waits for Jared's go and needs the `hf` CLI installed on euler first. Before the docs quote DeKalb's m3 estimate, #38 rebuilds the outlier table from the refit.
+Release 2026.1 is published on Hugging Face, the API and the docs site. The API serves 2025.1 and 2026.1 side by side and answers from 2026.1 by default. 2026.1 is a preliminary update: it adds 2023-24 and New York City and treats unreported schools as missing, while 2025.1 remains the release the white paper describes and the one to cite. What remains for #13 is the announcement on jaredknowles.com (PR #81) and republishing the docs, the card and the API's notes with today's review corrections. Review turned up three follow-ups: local renders of the 2025.1 documents are broken (#42), the publish scripts' safety checks have gaps (#43, set aside for later), and `setup.R` builds CmdStan with flags that crash the sampler (#44).
 
 ## Ready to work on next
 
-- **#38** Rebuild the outlier QA table from the refit m3 draws before the 2026.1 docs quote it · `ws/data` — nothing is blocking it; something is currently wrong
+- **#42** Local renders of the 2025.1 documents fail now that export/ holds 2026.1 · `ws/writing` — nothing is blocking it; something is currently wrong
+- **#44** setup.R builds CmdStan with the flags REPRODUCIBILITY.md says crash the sampler · `ws/data` — nothing is blocking it; something is currently wrong
 - **#3** Enhancement: district-level (TOTAL) estimates endpoint on crdc-api · `ws/api` — nothing is blocking it
 - **#5** Enhancement: support a 90% interval on the estimates API · `ws/api` — nothing is blocking it
-
-## Blocked
-
-- **#13** Publish release 2026.1 and update docs · `ws/release` — waiting on #38 (Rebuild the outlier QA table from the refit m3 draws before the 2026.1 docs quote it)
+- **#13** Publish release 2026.1 and update docs · `ws/release` — waiting on a person, not on other work
 
 ## Later, deliberately
 
+- **#43** Close the gaps in the publish guards · `ws/release` — set aside on purpose
 - **#29** Harden the citywide-aggregate SQL: ID padding, shared keys, one missing test · `ws/models` — set aside on purpose
 - **#21** district_dim leaves 221 BIE and territory LEAs with no state · `ws/api` — set aside on purpose
 - **#6** Design session: modeled imputation for missing CRDC reports (-5/-6) · `ws/models` — set aside on purpose
@@ -29,11 +28,11 @@ Release 2026.1 is built and checked on euler and waits only on the upload. The r
 
 | Stream | Commits since | Open | Debt | Owes docs |
 |---|---|---|---|---|
-| CRDC and CCD ingest and cleaning | 3 | 1 | 0 | **yes** |
-| Bayesian models and draws | 4 | 2 | 1 | **yes** |
-| Estimates API and docs site | 0 | 3 | 0 | no |
-| Published artifacts: HF dataset, tags, stages | 2 | 1 | 0 | **yes** |
-| Paper, supplement, reports and posts | 0 | 0 | 0 | no |
+| CRDC and CCD ingest and cleaning | 0 | 1 | 0 | no |
+| Bayesian models and draws | 0 | 2 | 1 | no |
+| Estimates API and docs site | 3 | 3 | 0 | no |
+| Published artifacts: HF dataset, tags, stages | 3 | 2 | 1 | no |
+| Paper, supplement, reports and posts | 0 | 1 | 0 | no |
 
 ## Recent decisions
 
@@ -49,20 +48,11 @@ Release 2026.1 is built and checked on euler and waits only on the upload. The r
 <details>
 <summary>Dependency graph and detail</summary>
 
-```mermaid
-graph TD
-  I13["#13 Publish release 2026.1 and update docs"]
-  I38["#38 Rebuild the outlier QA table from the refit m3…"]
-  I38 --> I13
-  class I13 blocked;
-  class I38 ready;
-  classDef ready fill:#dafbe1,stroke:#2da44e,color:#1f2328;
-  classDef blocked fill:#ffebe9,stroke:#cf222e,color:#1f2328;
-```
+_Nothing blocks anything else, so there is no graph to draw._
 
-- Marker: `f085023f` (2026-10-12)
-- Commits since: 12
-- Open issues: 7
+- Marker: `77ce2993` (2026-10-16)
+- Commits since: 11
+- Open issues: 9
 
 </details>
 

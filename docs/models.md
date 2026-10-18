@@ -21,7 +21,8 @@ collapse of `combined_model_data`.
   and sex. The collapse sums the cells that reported, over those cells' enrollment
   (decision 0001, `pm/decisions/0001-reserve-codes-in-crdc-arrest-and-referral-cells.md`).
 - RACE in {AM, BL, HI, WH} and SEX in {F, M}. TOTAL is not modeled.
-- District total enrollment of at least 30. Puerto Rico is excluded.
+- At least 30 students in the district's arrest-reporting cells (`total_enroll`, summed
+  over every race and sex). Puerto Rico is excluded.
 - A row needs reported arrests and enrollment above zero, so a district-year with no
   reporting cell is not in either sample.
 - Arrests are capped at `stu_enroll` and referrals at `ref_enroll`.
@@ -65,7 +66,8 @@ shows what that does to DeKalb CUSD 428 in 2023-24.
 Every fit runs four chains. Unified m2 to m5 and stratified m4 and m5 set
 `adapt_delta = 0.875` and `max_treedepth = 12`; the other four use brms's defaults of
 0.8 and 10. Iterations are set per model in `_targets.R` from the shared `NITER` of
-3,500, and brms takes half of them as warmup. `unified_m3_mod` runs 10,000 iterations with 2,000
+3,500, and brms takes half of them as warmup. Unified m4 and m5 and stratified m3 to m5
+also keep every second post-warmup draw (`thin = 2`). `unified_m3_mod` runs 10,000 iterations with 2,000
 warmup, in its own target (decision 0002). The
 [data dictionary](api/data-dictionary.md#convergence) reports each fit's R-hat, ESS
 and BFMI for 2026.1, and names the five `unified_m3` intercepts above R-hat 1.01

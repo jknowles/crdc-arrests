@@ -65,8 +65,8 @@ and `is_aggregate` as above. `/districts` reads it.
   17-18 or 21-22 needs m3, m4 or m5, or `release=2025.1`.
 - m2, m4 and m5 use referral covariates and drop the rows missing one. In 2026.1, m2
   drops none; m4 and m5 drop 8 LEA-years in the pooled sample that have no referral
-  rate, and m5 drops one more whose referral total is missing. Those LEA-years have
-  m1 and m3 estimates only.
+  rate, and m5 drops one more whose referral total is missing. The 8 have m1 and m3
+  estimates only; the ninth, Quincy SD 172 (IL) in 2015-16, also has m4.
 
 ## Unified vs. stratified
 Unified `unified_m*` fit all groups jointly (RACE*SEX); a row is the unified model's
@@ -78,8 +78,8 @@ HPD (smallest-width) at the requested mass (50/80/95). Rate bounds are count
 bounds divided by enrollment.
 
 ## Sample restrictions (from models.md)
-Total enrollment >= 30; schools whose highest grade is 7 or above; arrests/referrals
-capped at enrollment; RACE in {AM,BL,HI,WH}; TOTAL not modeled for subgroups; PR
+At least 30 students in the district's arrest-reporting cells; schools whose highest
+grade is 7 or above; arrests/referrals capped at enrollment; RACE in {AM,BL,HI,WH}; TOTAL not modeled for subgroups; PR
 excluded.
 
 ## Reserve codes and missing reports
@@ -96,7 +96,7 @@ CRDC marks a cell it has no count for with a negative reserve code. From 2026.1:
   which are not modeled.
 - An LEA with every cell missing in a year is not modeled for that year. An LEA with
   some cells missing is modeled on the cells that reported; the pooled sample has 64
-  such LEA-years.
+  such LEA-years (`share_enroll_reported` below 1 in `multiyear_data.parquet`).
 
 2025.1 read every reserve code as 0, so an unreported school counted as a school with
 no arrests.
@@ -144,7 +144,8 @@ below 1.01. The other five are district intercepts:
 | 5103240 | Richmond City Public Schools (VA) | 1.0105 | 1,178 |
 | 1734510 | Rockford SD 205 (IL) | 1.0102 | 1,076 |
 
-The other nine fits ran the iterations below per chain, half of them warmup. Each
+The other nine fits ran the iterations below per chain, half of them warmup. Unified
+m4 and m5 and stratified m3 to m5 keep every second post-warmup draw (`thin = 2`). Each
 stratified model is eight fits, one per race and sex.
 
 | model | fits | iterations | max R-hat | parameters with R-hat > 1.01 | min bulk ESS | min tail ESS | min BFMI |
