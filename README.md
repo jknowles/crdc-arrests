@@ -2,14 +2,20 @@
 
 **Using Small Area Estimation to Get the Most from the CRDC School Arrest Data**
 
-Bayesian small-area estimates of school-based arrest rates from the US Department
-of Education's Civil Rights Data Collection (2015-16, 2017-18, and 2021-22). This
-repository holds the whole pipeline — data preparation, models, posterior draws,
+Bayesian small-area estimates of school-based arrest rates from the U.S. Department
+of Education's Civil Rights Data Collection (2015-16, 2017-18, 2021-22 and 2023-24).
+This repository holds the whole pipeline — data preparation, models, posterior draws,
 and the published data products.
+
+The white paper describes data release 2025.1, which was vetted for it. Release 2026.1
+is an update that adds 2023-24 and revises the earlier years. Its estimates are
+preliminary, because they have not yet been vetted the same way. Cite the paper and
+name the release you used. The [data dictionary](docs/api/data-dictionary.md) lists
+what changed and the release's known limits.
 
 School-based arrests are rare and unevenly reported: the most common district
 count is zero, and a classical interval around a rare rate is too wide to compare
-districts with. Modelling those rates hierarchically narrows the intervals enough
+districts with. Modeling those rates hierarchically narrows the intervals enough
 to make comparisons between student groups, places, and years meaningful.
 
 [Jared E. Knowles](https://www.civilytics.com/about/people/jared-knowles/) — President, Civilytics Consulting
@@ -92,7 +98,7 @@ docs/hf-dataset-card.md   Hugging Face dataset card for the published data produ
 
   ── Generated · NOT in git (produced by running the pipeline) ──────────────
 _targets/               targets store (~18 GB; only meta/ tracked, for provenance/resume)
-export/                 Built outputs: db/ (69 GB draws), api/, parquet/, figures/, stages/
+export/                 Built outputs: db/ (7.1 GB draws), api/, parquet/, figures/, stages/
 tmp/                    Scratch: downloaded data/, duckdb_spill/, pages build, scratch scripts
 ```
 
@@ -112,7 +118,7 @@ Each `.qmd` reads **published artifacts** through `crdc_path()` — set
 (new user) — and never touches the `_targets/` store, so it renders standalone
 (`quarto render`). The same docs are also `cue="never"` render targets in
 `_targets.R`. See [`docs/data-stages.md`](docs/data-stages.md) and
-[Reproduce the published artifacts](#reproduce-the-published-artifacts-no-7day-run).
+[Reproduce the published artifacts](#reproduce-the-published-artifacts-no-model-run).
 
 
 ## Prerequisites
@@ -164,7 +170,7 @@ student enrollment by school and one with law enforcement arrests and referrals.
 the data the required files have slightly different names.
 
 You can follow the instructions in the [download guide](DOWNLOAD_GUIDE.md) to
-obtain the three required waves of CRDC data (2015-16, 2017-18, and 2021-22).
+obtain the four required waves of CRDC data (2015-16, 2017-18, 2021-22 and 2023-24).
 Note that the file locations may have changed since publication. Report issues
 with accessing the download as issues on this repository so it can be updated.
 
@@ -233,7 +239,8 @@ are described below.
 | Target | Description | Output |
 |--------|-------------|--------|
 | `combined_model_data` | Merged CRDC data across all years | RDS file (`_targets/objects/...`) |
-| `three_year_data` | Modeling dataset with enrollment caps and restrictions | List with `$data` (tidy) |
+| `three_year_data` | Pooled modeling dataset: all four waves, with enrollment caps and restrictions (the name dates from 2025.1's three waves) | List with `$data` (tidy) |
+| `recent_data` | Recent-year modeling dataset: 2023-24 alone | List with `$data` (tidy) |
 | `unified_m*_mod` | Unified Bayesian models (baseline, demographic, referral‑adjusted, full) | `brmsfit` objects saved as RDS |
 | `stratified_m*_mod` | Stratified (race/sex) models – one per demographic group | List of `brmsfit` objects |
 | `white_paper` | The full report (ported from the Word source), rebuilt from artifacts | `white_paper.html` |
@@ -243,7 +250,7 @@ are described below.
 
 All model objects are stored in the `main` storage format (`rds`) and can be loaded with `readRDS()`.
 
-### Reproduce the published artifacts (no 7‑day run)
+### Reproduce the published artifacts (no model run)
 
 The render targets above are `cue = "never"`: a normal `tar_make()` never triggers
 them. They read **published artifacts**, not the model store, so anyone can
@@ -282,9 +289,10 @@ All pipeline logs are written to `_targets/meta/` and can be inspected with `tai
 > Civilytics Consulting.
 > https://www.civilytics.com/portfolio/equity-analysis-at-a-large-scale/
 
-GitHub reads [`CITATION.cff`](CITATION.cff) in this repository, so the
-**"Cite this repository"** button in the sidebar will give you APA or BibTeX
-directly.
+Name the data release you used alongside it, for example
+`civilytics-crdc-arrests-2026.1`. GitHub reads [`CITATION.cff`](CITATION.cff) in this
+repository, so the **"Cite this repository"** button in the sidebar will give you APA
+or BibTeX directly.
 
 When using this pipeline, please also cite the Civil Rights Data Collection:
 

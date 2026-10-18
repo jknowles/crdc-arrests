@@ -13,7 +13,8 @@ later releases can revise earlier years. Pin release= for reproducible results.
 GET /releases lists each release, its years, and what changed.
 
 Enums: race=AM|BL|HI|WH; sex=F|M; year=a school year in the release (2025.1:
-15-16|17-18|21-22; see /releases);
+15-16|17-18|21-22; 2026.1: 15-16|17-18|21-22|23-24; see /releases). m1 and m2 fit the
+most recent year only (21-22 in 2025.1, 23-24 in 2026.1); m3-m5 cover every year;
 model=unified_m1..unified_m5|stratified_m1..stratified_m5 (default unified_m2; request a stratified_* model explicitly for per-student-group fits); interval=50|80|95 (default 95).
 
 District rows carry is_aggregate. From 2026.1, New York City appears both as its
