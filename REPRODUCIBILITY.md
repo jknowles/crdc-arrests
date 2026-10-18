@@ -320,6 +320,11 @@ therefore **standalone-renderable**: `quarto render supplement.qmd` works on a c
 clone with no targets store. They are also wrapped as `cue = "never"` render
 targets for pipeline integration.
 
+The white paper also declares PDF and Hugo formats, and its PDF needs a TeX
+installation (`quarto install tinytex`). `scripts/render-artifacts.sh` renders every
+format a document declares, so on a machine without TeX it stops after the white
+paper's HTML; `quarto render white_paper.qmd --to html` renders the HTML alone.
+
 ### One-command render
 
 ```bash

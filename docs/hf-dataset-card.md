@@ -38,8 +38,9 @@ and name the release you used.
 - **A school that did not report arrests is now missing, not zero.** 2025.1 read every
   CRDC reserve code as zero arrests, so a school under an action plan (`-5`) or force
   certification (`-6`) counted as a school with no arrests. Every code except `-9` (not
-  applicable) is now missing, and a missing school is left out of both the arrest count
-  and the enrollment it is divided by.
+  applicable) is now missing, apart from a 2023-24 `-3` (a skip-logic failure), which
+  counts as zero where the school reports no arrest instances for that group. A missing
+  school is left out of both the arrest count and the enrollment it is divided by.
 - **New York City is in.** CRDC and the NCES Common Core of Data file the city's
   schools under different IDs, so 2025.1 lost them in every wave. 2026.1 matches them
   through the CRDC Appendix K crosswalk. The city is modeled as its 33 geographic

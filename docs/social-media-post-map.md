@@ -10,9 +10,9 @@ figures and numbers. Posts 7–10 are **drafted** and still need finalizing.
 - Prose: `inst/Posts 1-3.docx`, `inst/Posts 4-6.docx`, `inst/Posts 7-x.docx`,
   `inst/Posts TO EDIT.docx`, `inst/Other ideas.docx`
 - Figures/code: `social_media_posts.qmd` → PNGs in `export/figures/socialmedia-*.png`
-- Data: local staged parquets under `export/stages/…`; model draws under
-  `export/parquet/**` (set `CRDC_ARTIFACTS=export` to resolve everything locally —
-  no network needed).
+- Data: release 2025.1 on Hugging Face — staged parquets under `stages/…` and model
+  draws under `parquet/**`. The qmd reads that release whatever `CRDC_ARTIFACTS` or
+  `export/` holds, and the draws cache locally on first use.
 
 **Number verification.** All descriptive figures (Posts 1–8) were recomputed from
 the same local parquets the QMD reads (`/tmp/verify_posts.R`, 2026-06-22). Status
@@ -235,9 +235,9 @@ Do not mix denominators across the two when reproducing numbers.
 - [ ] Filename/label mismatch noted for Post 4 (`higharrestrate` vs `higharrestrates`).
 
 **Reproduce from QMD**
-- Set `CRDC_ARTIFACTS=export` and render `social_media_posts.qmd`; all 19 current
-  PNGs (and the to-be-added Post 9 Fig 1) build from local artifacts. Posts 1–8
-  numbers verified against gold-standard prose on 2026-06-22.
+- Render `social_media_posts.qmd`; all 19 current PNGs (and the to-be-added Post 9
+  Fig 1) build from release 2025.1. Posts 1–8 numbers verified against gold-standard
+  prose on 2026-06-22.
 
 ---
 
@@ -253,9 +253,9 @@ docx), and `draft`; Posts 7–10 emit `draft: true`. To run the HTML render and 
 Hugo export together in one shot:
 
 ```bash
-# local data, all docs
-CRDC_ARTIFACTS=export EXPORT_HUGO=1 scripts/render-artifacts.sh
+# all docs
+EXPORT_HUGO=1 scripts/render-artifacts.sh
 
-# local data, social posts only
-CRDC_ARTIFACTS=export EXPORT_HUGO=1 scripts/render-artifacts.sh social_media_posts.qmd
+# social posts only
+EXPORT_HUGO=1 scripts/render-artifacts.sh social_media_posts.qmd
 ```

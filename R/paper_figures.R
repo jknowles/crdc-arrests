@@ -40,13 +40,19 @@ crdc_cached_path <- function(rel) {
 }
 
 #' The LEA collapse as release 2025.1 ran it: crdc_lea_collapse() from R/funs.R at
-#' the 2025.1 release tag, copied unchanged except for its name.
+#' the 2025.1 release tag, copied unchanged except for its name and a guard that
+#' refuses a later release's files.
 #'
 #' The reports pinned to 2025.1 read 2025.1's staged files, which carry stu_enroll
 #' but not the arr_enroll/ref_enroll columns the pipeline's collapse has needed
 #' since #9. Editing the pipeline function instead would mark every model target
 #' outdated. Do not update this copy to track the pipeline (#42).
 lea_collapse_2025_1 <- function(combined_data) {
+  if ("arr_enroll" %in% names(combined_data)) {
+    stop("lea_collapse_2025_1() collapses release 2025.1's files, and this input has ",
+         "arr_enroll, so it comes from a later release. Use crdc_lea_collapse().",
+         call. = FALSE)
+  }
 
   combined_data <- combined_data |> filter(highest_grade_offered >= 7)
 
