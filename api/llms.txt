@@ -10,7 +10,9 @@ release that answered.
 Releases: every data endpoint takes release=<id>|latest (default latest). A
 release is a fixed vintage of the estimates; numbers within one never change, and
 later releases can revise earlier years. Pin release= for reproducible results.
-GET /releases lists each release, its years, and what changed.
+GET /releases lists each release, its years, and what changed. 2025.1 is the release
+the white paper describes and was vetted for it; 2026.1, the latest, is a preliminary
+update not yet vetted the same way. Pin release=2025.1 for the paper's numbers.
 
 Enums: race=AM|BL|HI|WH; sex=F|M; year=a school year in the release (2025.1:
 15-16|17-18|21-22; 2026.1: 15-16|17-18|21-22|23-24; see /releases). m1 and m2 fit the

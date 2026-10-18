@@ -131,7 +131,7 @@ recommendations to get you started.
 |-----------|-----------------|-------|
 | **R** | 4.6.0 | Pinned via `renv.lock`; see [REPRODUCIBILITY.md](REPRODUCIBILITY.md) |
 | **CmdStan** | 2.37.0 | Required for `cmdstanr` backend (installed via `setup.R`) |
-| **Hardware** | ≥ 12 CPU cores, ≥ 64 GB RAM (recommended) | Parallel MCMC chains and large data joins |
+| **Hardware** | ≥ 24 CPU cores, ≥ 128 GB RAM for a full run | 12 cores and 64 GB work, one model at a time; see [REPRODUCIBILITY.md](REPRODUCIBILITY.md) |
 
 ### R Packages
 
@@ -186,10 +186,10 @@ your machine architecture, but the code below should help.
    # we recommend running this in a fresh R session or restarting your current session
    install.packages("cmdstanr", repos = c('https://stan-dev.r-universe.dev', getOption("repos")))
    library(cmdstanr)
-   install_cmdstan(version = "2.37.0")
-   # Threading is the only setting the models need; see REPRODUCIBILITY.md
-   cmdstanr::cmdstan_make_local(cpp_options = list("STAN_THREADS=true"), append = TRUE)
-   cmdstanr::rebuild_cmdstan()
+   # The two make/local lines the models need, as setup.R writes them
+   install_cmdstan(version = "2.37.0",
+                   cpp_options = list("STAN_THREADS=true",
+                                      "CXXFLAGS += -Wno-deprecated-declarations"))
    # Verify installation
    cmdstan_path()  # should point to ~/.cmdstan/
    ```

@@ -105,3 +105,11 @@ test_that("lea_collapse_2025_1 collapses 2025.1's school rows as release 2025.1 
   expect_equal(y22$total_referrals, rep(19, 3))
   expect_equal(out$ARRESTS[out$YEAR == "17-18"], 1)
 })
+
+test_that("lea_collapse_2025_1 refuses a later release's files", {
+  # 2026.1's files carry arr_enroll; running 2025.1's collapse on them would
+  # silently apply 2025.1's zero-reading of reserve codes (#42 review).
+  later <- data.frame(LEAID = "1", YEAR = "23-24", arr_enroll = 1, stu_enroll = 1,
+                      highest_grade_offered = 8)
+  expect_error(lea_collapse_2025_1(later), "crdc_lea_collapse")
+})
