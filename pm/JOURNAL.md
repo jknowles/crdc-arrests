@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-10-18 · writing · 2025.1 reports render again; first render no longer rate-limited
+
+**Why:** the white paper, supplement and social posts must keep reproducing 2025.1, the release the paper was vetted against. But local renders read whatever `export/` held, and since #9 the supplement had been running 2026.1's district collapse on 2025.1 data. A frozen copy of 2025.1's collapse in the report helpers reproduces it exactly; editing the pipeline function instead would have refit every model.
+**Obligates:** #48 (mirror hardening, from review)
+**Refs:** #42, #44, PRs #46 #47, d8d4e65, 8d4a23a, a7b059b, 8a315fa, aa7549f; GitHub at f40c455
+
 ## 2026-10-18 · release · 2026.1 published as a preliminary update; 2025.1 stays the paper's release
 
 **Why:** 2026.1 adds 2023-24 and New York City and stops counting unreported schools as zero, but it has not been vetted the way 2025.1 was for the white paper. So it ships as a preliminary update, and 2025.1 stays the release to cite. DeKalb's m3 estimate from the refit draws is 311 (#38), not the 310 in decision 0003.
