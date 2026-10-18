@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-10-16 · release · release string set once, pooled inputs renamed, euler rebuilt
+
+**Why:** the 2026.1 tag can't change once published, so the release string, the staged file names and the stages upload had to be right first. The citation stays the white paper, because the 2026.1 estimates are preliminary.
+**Obligates:** #13 (three docs items, comment 12081), #38 (the QA table predates the m3 refit; blocks #13)
+**Refs:** #37 (9cc887f), 7220f89, 0c5ec0e, roborev job 412
+
 ## 2026-10-12 · models · 2026.1 models run and NYC row added; publishing waits on #27
 
 **Why:** The euler run finished with no divergences, but `unified_m3_mod` has not fully converged (R-hat up to 1.042, bulk ESS 98). The outlier screen shows that m3's one intercept per district carries a bad year into every wave: DeKalb's 2023-24 m3 estimate is 312 against 2 observed. Whether to publish, refit or flag is Jared's call, so #13 waits on #27.

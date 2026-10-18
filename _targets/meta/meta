@@ -205,7 +205,6 @@ model_descriptives_y2324|stem|7836ebd93b2affb2|1ebbd19b9312595c|822470b76fa124bf
 recent_data|stem|62df14edc94d0779|646f0dbf4f67fee0|657cd561c5b36ff2|-1502711747||t20737.0588081269s|s2942324b|2942324|rds|local|vector|||42.551||
 recent_data_group|stem|2451b82d7e12f106|2a168c9a1a68bf44|85f022a99527d8c1|-91311326||t20737.0591231047s|s2905531b|2905531|rds|local|group||recent_data_group_e3784b67fcdcec51*recent_data_group_9024db6dceb06b2c*recent_data_group_b9329e3927daca36*recent_data_group_003ff4a1856479ee*recent_data_group_78ceba3a8509d7fc*recent_data_group_1bd1a6b2e3aa2225*recent_data_group_1c58c05f699501d0*recent_data_group_078e7e722e700476|0.067||
 enroll_lookup|stem|d6af25610f3fcb1d|66ff6b0c0573f0d7|fe0c3c62ce67a634|-1624551914||t20737.059133699s|s2720933b|2720933|rds|local|vector|||0.39||
-stage_inputs|stem|895da41f2b9d9dc5|98c501f396e9b7a5|9d00dab86699f4db|1562141216|export/stages/inputs/three_year_data.parquet*export/stages/inputs/recent_data.parquet*export/stages/inputs/combined_model_data.parquet*export/stages/inputs/combined_sch_data.parquet|t20737.0593273984s|s134836099b|134836099|file|local|vector|||8.913||
 unified_m4_mod|stem|645fccb00adbe747|b1076d88f4a5b94f|7ca0246946ed347a|-1867690600||t20737.4531865399s|s537428055b|537428055|rds|local|vector|||33414.388||
 unified_m5_mod|stem|2bcb49351baa8ff7|217aa7df734cc486|59dd23393f715aeb|-972725697||t20737.4907729127s|s537862806b|537862806|rds|local|vector|||24653.922||
 stratified_m5_mod_6f9e08bdbc02206a|branch|e7864165c789b87a|b58278b1e7053489|4a44c40b50227dc5|1000862118||t20737.4981787953s|s393566875b|393566875|rds|local|list|stratified_m5_mod||627.813||
@@ -261,7 +260,7 @@ unified_fits_artifact|stem|da2b014dc66e604d|0fd41695a7c86a7f|9c8d2e3f184d2d75|-9
 posterior_db|stem|1e9d18a8c593dd3f|05a7c8b7a3b69859|1b902d552dd593b5|-40982123||t20739.7471522352s|s215b|215|rds|local|vector|||1572.699||
 model_stats_artifact|stem|c3efb3f8a7e58050|397b308f0c8d62b5|6650dda51313628a|2027595102|export/stages/diagnostics/model_stats.parquet|t20739.7490066579s|s4751b|4751|file|local|vector|||47.917||
 draws_db|stem|821069540b7b2fc2|09815284e620c912|f3bae05db667ad4f|-2002030916|export/db/crdc_arrests.duckdb|t20739.7471397886s|s7128756224b|7128756224|file|local|vector|||1.116||
-api_db|stem|e45e56e858010145|f1851cb799d989af|cd4feeb92f4ca4c5|-636820539|export/api/crdc_api.duckdb|t20739.793626141s|s325857280b|325857280|file|local|vector|||722.257||
+draws_parquet|stem|72058cfb884ecce4|4affb0d9a47468eb|352592b7f3c263bf|318713540|export/parquet|t20739.7953532604s|s1743744084b|1743744084|file|local|vector|||141.089||
 .crdc_with_retry|function|2394144acdaa15df
 wp_group_palette|function|18b49601c94a9738
 add_model_form|function|18d6491ffbae4b24
@@ -282,6 +281,7 @@ crdc_ncessch|function|05a363ce4a8b6c45
 export_draws_parquet|function|0992acb49bf51135
 write_api_meta|function|8cded385a81dc316
 .GROUP_KEYS|object|37d632a4c5506a8d
+DATA_RELEASE|object|1c152508b7a4dfdf
 DEV_MODE|object|cc6a331fb3c0077c
 crdc_data|object|2228b68cf2b665a8
 CRDC_WAVE_DIRS|object|73ff660bc4d2f2b8
@@ -355,7 +355,6 @@ make_arrest_priors|function|00ad2aa8b9f2b9c9
 CPU_CAPACITY|object|6617b11a7c66ee8e
 lea_parents|function|9b4f83ae468b7bff
 no_enroll_count|function|555747a27109c916
-publish_stages|function|8e8d053fac024a02
 M5_REFERRAL_COVARIATES|object|b8dcbd6a7fb4e58c
 na_sum|function|989cd5c4bbcc43b8
 mod_control|object|023c320ddc72348d
@@ -371,6 +370,8 @@ lea_total_referrals|function|6465ab9c924fbd96
 .wp_state_group_data|function|33e53501c94572cb
 .wp_zero_panel|function|57177926a6073698
 hpd_bounds_sql|function|f4e15f87445affa2
+publish_stages|function|82c64359b031b722
+publish_release|function|e3545ba06336060d
 check_crdc_year|function|0fad2b5f44fde46d
 build_draws_parquet|function|05a95fed8297d808
 duckdb_mem_limit_gb|function|2dd9c5a4605f226f
@@ -409,7 +410,7 @@ with_model_labels|function|5b40d5be281bad78
 stage_crdc_artifacts|function|6c11bbe51271aab2
 stage_model_stats|function|a67a3a436927bf9d
 stage_hmc_diagnostics|function|a776fbd54679634b
-stage_inputs_artifacts|function|cadae4bd6a95e635
+stage_inputs_artifacts|function|b43e2d46a2b0ed33
 process_target_draws|function|0c507fcb13a1a08c
 incomplete_enrollments|function|84ff51734b8ec512
 incomplete_referrals|function|e9aaaaccec7ffb51
@@ -431,4 +432,5 @@ auto_download_crdc_data|function|2c5224c64fb8cc5a
 crdc_stage_names|function|871f350b18be766d
 open_draws_view|function|70d6dea659d1f52b
 read_stage_df|function|25489e5f2d474242
-draws_parquet|stem|72058cfb884ecce4|4affb0d9a47468eb|352592b7f3c263bf|318713540|export/parquet|t20739.7953532604s|s1743744084b|1743744084|file|local|vector|||141.089||
+stage_inputs|stem|895da41f2b9d9dc5|98c501f396e9b7a5|4131e5af8a53c439|1562141216|export/stages/inputs/multiyear_data.parquet*export/stages/inputs/recent_data.parquet*export/stages/inputs/combined_model_data.parquet*export/stages/inputs/combined_sch_data.parquet|t20743.0419117636s|s134836099b|134836099|file|local|vector|||8.928||
+api_db|stem|766beb33436851aa|d3983417a57d7ca5|edf4273c3173bfbd|-636820539|export/api/crdc_api.duckdb|t20743.049532873s|s325332992b|325332992|file|local|vector|||675.53||

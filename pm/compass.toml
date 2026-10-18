@@ -50,4 +50,6 @@ project_guidelines = [
   "Any change that alters published numbers needs a new data_release; never reuse or move an existing release tag, and every API response carries meta.data_release.",
   "Quarto documents read published artifacts through crdc_path(), never tar_read(), tar_load() or the local DuckDB.",
   "A filter or join that drops rows from CRDC or model data logs how many it dropped and why.",
+  "The release a run builds is DATA_RELEASE in R/data_release.R. Flag any civilytics-crdc-arrests-* tag hard-coded elsewhere, except crdc_path()'s 2025.1 pin for the reports.",
+  "A published fit has R-hat below 1.01 and bulk ESS above 400 on every parameter (decision 0002). Publishing one that misses needs its own decision record naming the parameters and stating the disclosure, as decision 0003 did.",
 ]
