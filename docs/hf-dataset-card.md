@@ -19,22 +19,63 @@ Model-based estimates of **school-based arrest rates** for U.S. school districts
 binomial models (`brms` / Stan) that partially pool sparse counts, producing
 stabilized rates with full posterior credible intervals.
 
-**Data release:** `civilytics-crdc-arrests-2025.1`
+**Data release:** `civilytics-crdc-arrests-2026.1`
+
+Each release is a tag on this dataset, and its files never change once tagged.
+`civilytics-crdc-arrests-2025.1` stays available under its own tag. `main` holds the
+latest release, so pin a tag when results need to be reproducible.
+
+## Release 2026.1
+
+The 2026.1 estimates are preliminary. The white paper describes release 2025.1 and no
+paper describes 2026.1 yet, so cite the white paper (below) and name the release you
+used.
+
+2026.1 adds the 2023-24 CRDC, and it also changes the 2015-16 to 2021-22 numbers:
+
+- **A school that did not report arrests is now missing, not zero.** Schools under a
+  CRDC action plan or force certification (reserve codes `-5` and `-6`) used to count as
+  schools with no arrests. They are now left out of both the arrest count and the
+  enrollment it is divided by.
+- **New York City is in.** CRDC and the NCES Common Core of Data file the city's
+  schools under different IDs, so 2025.1 lost them in every wave. 2026.1 matches them
+  through the CRDC Appendix K crosswalk. The city is modeled as its 33 geographic
+  districts in 2021-22 and 2023-24, with a citywide total alongside.
+- **The recent-year models (m1, m2) now fit 2023-24**, and the pooled models (m3–m5)
+  pool all four waves.
+
+Two limits of this release, documented in full in the
+[data dictionary](https://pages.civilytics.org/crdc-arrests/data-dictionary.html):
+
+- Five district intercepts in `unified_m3` have R-hat between 1.010 and 1.012, just
+  above the usual 1.01 target. The other nine models reach a largest R-hat of 1.010 to
+  1.022.
+- The pooled models give each district one intercept across all four waves, so a
+  misreported year moves that district's estimate in every wave. DeKalb CUSD 428 (IL)
+  reported 1,464 arrests in 2021-22, equal to its referrals, and 2 in 2023-24. For
+  2023-24, `unified_m3` estimates 311 arrests (95% interval 281 to 345).
 
 ## What's in this dataset
 
-| File | Description |
+| Path | Description |
 |------|-------------|
-| `summary.duckdb` | Compact DuckDB (~260 MB) with `arrest_summary` (LEA grain, ~2.27M rows), `state_summary` (draw-wise population aggregate), `district_dim` (names + geo), and a `meta` table. Powers the live API. |
-| `parquet/` | The full raw posterior draws (500 per group) as Hive-partitioned Parquet, partitioned by `model_id / YEAR / LEA_STATE` and sorted within shard by `(LEAID, RACE, SEX)`. ~1,387 shards. For advanced/bulk use. |
+| `summary.duckdb` | Compact DuckDB (325 MB). `arrest_summary` (LEA grain, 2,912,972 rows), `state_summary` (draw-wise population aggregate, 11,424 rows), `district_dim` (names and geography), `models` (the release's model registry) and `meta`. Powers the live API. |
+| `parquet/` | The raw posterior draws (500 per group) as Hive-partitioned Parquet, partitioned by `model_id / YEAR / LEA_STATE` and sorted within shard by `(LEAID, RACE, SEX)`. 1,830 shards, 1.7 GB. |
+| `stages/` | Pipeline intermediates that rebuild the reports without refitting: the model inputs, per-wave CRDC files, diagnostics and the five unified fits (6.5 GB of the 7 GB). See [data stages](https://github.com/jknowles/crdc-arrests/blob/main/docs/data-stages.md). |
 
 ## Coverage / code lists
 
 - **RACE** ∈ {AM, BL, HI, WH} · **SEX** ∈ {F, M} (8 demographic cells, no TOTAL)
-- **YEAR** ∈ {15-16, 17-18, 21-22}
+- **YEAR** ∈ {15-16, 17-18, 21-22, 23-24}. The recent-year models (m1, m2) cover 23-24
+  only.
 - **Models:** 10 specifications (`unified_m1`–`unified_m5`, `stratified_m1`–`stratified_m5`); **default = `unified_m2` / `stratified_m2`** (most-recent-year + referral-rate covariate).
 - Estimates include count + rate point estimates and **HPD intervals at 50 / 80 / 95%**.
 - State summaries are a **draw-wise population aggregate** (sum across LEAs within each posterior draw), distinct from the model's `(1|LEA_STATE)` random effect.
+- **New York City** appears twice in 2021-22 and 2023-24: as its 33 geographic
+  districts, each with `parent_leaid = 3620580`, and as one citywide row with
+  `LEAID = 3620580` and `is_aggregate = TRUE`. The citywide row's draws are the
+  districts' draws summed draw-wise, so adding it to its districts counts the city
+  twice.
 
 ## Quick start (DuckDB)
 
@@ -42,33 +83,39 @@ stabilized rates with full posterior credible intervals.
 INSTALL httpfs; LOAD httpfs;
 
 -- Summary estimates: download/attach summary.duckdb, then query arrest_summary / state_summary.
--- Raw draws for one slice (TX, Black males, default model, 2021-22):
+-- Raw draws for one slice (TX, Black males, default model, 2023-24), pinned to 2026.1:
 SELECT *
 FROM read_parquet(
-  'hf://datasets/civilytics/crdc-school-arrest-rates/parquet/model_id=unified_m2_mod/YEAR=21-22/LEA_STATE=TX/*.parquet'
+  'hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2026.1/parquet/model_id=unified_m2_mod/YEAR=23-24/LEA_STATE=TX/*.parquet'
 )
 WHERE RACE = 'BL' AND SEX = 'M'
 LIMIT 20;
 ```
 
-`summary.duckdb` direct URL:
-`https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/main/summary.duckdb`
+`summary.duckdb` direct URL, pinned to 2026.1:
+`https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/civilytics-crdc-arrests-2026.1/summary.duckdb`
 
 ## Live API & documentation
 
-- **API:** https://crdc-api.civilytics.org (OpenAPI/Swagger at `/api/v1/__docs__/`, machine guide at `/api/v1/llms.txt`)
+- **API:** https://crdc-api.civilytics.org (OpenAPI/Swagger at `/api/v1/__docs__/`, machine guide at `/api/v1/llms.txt`). Every endpoint takes `release=2025.1` or `release=2026.1`; the default is the latest.
 - **Docs + data dictionary:** https://pages.civilytics.org/crdc-arrests
 
 ## Source data
 
 U.S. Department of Education, Office for Civil Rights — Civil Rights Data Collection
-(CRDC), 2015-16, 2017-18, 2021-22; joined to NCES Common Core of Data (CCD) district
-directories for names/geography. Sample restrictions (e.g., enrollment ≥ 30) and data
-business rules are documented in the data dictionary.
+(CRDC), 2015-16, 2017-18, 2021-22 and 2023-24; joined to NCES Common Core of Data (CCD)
+school and district directories for names and geography, through the CRDC Appendix K
+crosswalk. Sample restrictions (e.g., enrollment ≥ 30) and the rules for CRDC reserve
+codes are documented in the data dictionary.
 
 ## Citation
 
-> Knowles, J. E., & Miller, H. (2025). *CRDC School Arrest Rates: Bayesian Estimates.* Civilytics.
+> Knowles, J. E., & Miller, H. (2025). *Equity Analysis at a Large Scale: Using Small
+> Area Estimation to Get the Most from the CRDC School Arrest Data*. Civilytics
+> Consulting. https://www.civilytics.com/portfolio/equity-analysis-at-a-large-scale/
+
+Name the data release you used alongside it, for example
+`civilytics-crdc-arrests-2026.1`.
 
 ## License
 
