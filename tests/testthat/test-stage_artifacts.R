@@ -80,3 +80,15 @@ test_that("stage_write_parquet sanitizes non-UTF8 (Windows-1252) strings", {
   expect_true(all(validUTF8(back$name)))            # round-trips as valid UTF8
   expect_true(any(grepl("Duarte", back$name)))      # content preserved
 })
+
+test_that("cache-artifacts.sh primes the fits supplement.qmd reads", {
+  # The script primed the retired pooled_m#.qs2 names after the unified rename,
+  # downloading 3.1 GB that no render read.
+  root <- normalizePath(file.path("..", ".."))
+  fit_paths <- function(file) {
+    lines <- readLines(file.path(root, file), warn = FALSE)
+    unique(unlist(regmatches(lines, gregexpr("stages/models/[a-z_]+%s\\.qs2", lines))))
+  }
+  expect_equal(fit_paths("scripts/cache-artifacts.sh"), fit_paths("supplement.qmd"))
+  expect_equal(fit_paths("supplement.qmd"), "stages/models/unified_%s.qs2")
+})
