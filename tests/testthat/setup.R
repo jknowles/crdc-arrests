@@ -5,7 +5,7 @@ for (f in c("funs.R", "crdc_waves.R", "data_release.R", "crosswalk.R", "district
             "export_parquet.R", "build_api_artifacts.R",
             "model_registry.R", "crdc_path.R", "stage_artifacts.R",
             "paper_figures.R", "check_read_contract.R",
-            "export_hugo_posts.R", "branding.R")) {
+            "export_hugo_posts.R", "branding.R", "cmdstan_setup.R")) {
   p <- file.path("..", "..", "R", f)
   if (file.exists(p)) source(p)
 }
