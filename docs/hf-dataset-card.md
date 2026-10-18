@@ -19,7 +19,8 @@ Model-based estimates of **school-based arrest rates** for U.S. school districts
 binomial models (`brms` / Stan) that partially pool sparse counts, producing
 stabilized rates with full posterior credible intervals.
 
-**Data release:** `civilytics-crdc-arrests-2026.1`
+**Data release:** `civilytics-crdc-arrests-2026.1`, a preliminary update. The white
+paper's release is `civilytics-crdc-arrests-2025.1`.
 
 Each release is a tag on this dataset, and its files never change once tagged.
 `civilytics-crdc-arrests-2025.1` stays available under its own tag. `main` holds the
@@ -27,9 +28,10 @@ latest release, so pin a tag when results need to be reproducible.
 
 ## Release 2026.1
 
-The 2026.1 estimates are preliminary. The white paper describes release 2025.1 and no
-paper describes 2026.1 yet, so cite the white paper (below) and name the release you
-used.
+2026.1 is a preliminary update to 2025.1, the release the white paper describes. 2025.1
+was vetted for the paper; 2026.1 has not yet been vetted the same way. Pin
+`civilytics-crdc-arrests-2025.1` for the paper's numbers, cite the white paper (below),
+and name the release you used.
 
 2026.1 adds the 2023-24 CRDC, and it also changes the 2015-16 to 2021-22 numbers:
 

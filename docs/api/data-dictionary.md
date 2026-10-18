@@ -11,14 +11,16 @@ Every response names the release that answered it in `meta.data_release`. Pin
 its change notes. Draws located through `/draws` are pinned to the release's
 Hugging Face tag, `civilytics-crdc-arrests-{release}`.
 
-| release | years | m1, m2 cover |
-|---------|-------|--------------|
-| 2026.1 | 15-16, 17-18, 21-22, 23-24 | 23-24 |
-| 2025.1 | 15-16, 17-18, 21-22 | 21-22 |
+| release | status | years | m1, m2 cover |
+|---------|--------|-------|--------------|
+| 2026.1 | preliminary update | 15-16, 17-18, 21-22, 23-24 | 23-24 |
+| 2025.1 | the white paper's release, vetted for it | 15-16, 17-18, 21-22 | 21-22 |
 
-The 2026.1 estimates are preliminary. The white paper describes 2025.1 and no paper
-describes 2026.1 yet; see [Citation](#citation). [Release 2026.1](#release-2026.1)
-below lists what changed and the release's known limits.
+2025.1 is the white paper's release, and it was vetted for the paper. 2026.1 is an
+update, and its estimates are preliminary, because they have not yet been vetted the
+same way. Pin `release=2025.1` for the paper's numbers, and see [Citation](#citation).
+[Release 2026.1](#release-2026.1) below lists what changed and the release's known
+limits.
 
 ## Tables
 ### arrest_summary (LEA grain)

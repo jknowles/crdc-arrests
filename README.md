@@ -7,11 +7,11 @@ of Education's Civil Rights Data Collection (2015-16, 2017-18, 2021-22 and 2023-
 This repository holds the whole pipeline — data preparation, models, posterior draws,
 and the published data products.
 
-The latest data release, 2026.1, adds 2023-24 and revises the earlier years. Its
-estimates are preliminary: the white paper describes release 2025.1, so cite the paper
-and name the release you used. The
-[data dictionary](docs/api/data-dictionary.md) lists what changed and the release's
-known limits.
+The white paper describes data release 2025.1, which was vetted for it. Release 2026.1
+is an update that adds 2023-24 and revises the earlier years. Its estimates are
+preliminary, because they have not yet been vetted the same way. Cite the paper and
+name the release you used. The [data dictionary](docs/api/data-dictionary.md) lists
+what changed and the release's known limits.
 
 School-based arrests are rare and unevenly reported: the most common district
 count is zero, and a classical interval around a rare rate is too wide to compare
