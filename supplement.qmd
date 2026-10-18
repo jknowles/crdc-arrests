@@ -68,6 +68,7 @@ if (!dir.exists("export/figures")) dir.create("export/figures", recursive = TRUE
 # --- Artifact-access layer (documented reproduction interface; kept sourced) ---
 source("R/funs.R")
 source("R/crdc_path.R"); source("R/model_registry.R"); source("R/paper_figures.R")
+crdc_use_report_release()              # read release 2025.1, whatever export/ holds
 cv_apply_branding()                    # civilytics theme on all figures
 h <- open_draws_view(); con <- h$con   # predicted_draws view over published parquet
 
@@ -971,7 +972,7 @@ restriction.
 #| label: compute-enrollment-thresholds
 
 thr_data <- read_stage_df("stages/inputs/combined_model_data.parquet") |> filter(YEAR == "21-22")
-thr_data <- crdc_lea_collapse(thr_data)
+thr_data <- lea_collapse_2025_1(thr_data)   # the collapse as release 2025.1 ran it (#42)
 
 enrollment_threshold_summary <- thr_data |>
   filter(RACE == "TOTAL" & SEX == "TOTAL") |>

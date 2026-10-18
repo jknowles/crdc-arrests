@@ -31,3 +31,28 @@ test_that(".crdc_http converts an hf:// base + rev to an https resolve URL", {
     .crdc_http("hf://datasets/civilytics/crdc-school-arrest-rates", "x.qs2"),
     "https://huggingface.co/datasets/civilytics/crdc-school-arrest-rates/resolve/main/x.qs2")
 })
+
+test_that("crdc_use_report_release points reads at the 2025.1 tag, whatever was set", {
+  # The reports describe 2025.1; export/ holds whatever the pipeline last built (#42).
+  withr::local_envvar(c(CRDC_ARTIFACTS = "export"))
+  pinned <- "hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1"
+  expect_equal(crdc_use_report_release(), pinned)
+  expect_equal(Sys.getenv("CRDC_ARTIFACTS"), pinned)
+  expect_equal(crdc_path("stages/inputs/three_year_data.parquet"),
+               paste0(pinned, "/stages/inputs/three_year_data.parquet"))
+})
+
+test_that("cached big objects are kept per release", {
+  cache <- tempfile()
+  withr::local_envvar(c(CRDC_CACHE = cache))
+  for (rev in c("civilytics-crdc-arrests-2025.1", "main")) {
+    dir.create(file.path(cache, rev, "parquet"), recursive = TRUE)
+  }
+  withr::with_envvar(c(CRDC_ARTIFACTS = "hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1"), {
+    expect_equal(crdc_path("parquet"),
+                 file.path(cache, "civilytics-crdc-arrests-2025.1", "parquet"))
+  })
+  withr::with_envvar(c(CRDC_ARTIFACTS = "hf://datasets/civilytics/crdc-school-arrest-rates"), {
+    expect_equal(crdc_path("parquet"), file.path(cache, "main", "parquet"))
+  })
+})

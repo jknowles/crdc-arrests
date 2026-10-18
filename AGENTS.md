@@ -37,7 +37,10 @@ pipeline is an R `targets` project.
 - `pm/`: project management. This holds `compass.toml`, `JOURNAL.md`, `decisions/`, the
   generated `STATUS.md`, and plans in `pm/plans/`. Plans and other PM artifacts never go
   in `docs/`. `pm/handoffs/` holds dated session handoffs: snapshots, never maintained.
-- `white_paper.qmd`, `supplement.qmd`: pinned to release `2025.1` through `crdc_path()`.
+- `white_paper.qmd`, `supplement.qmd`, `social_media_posts.qmd`: pinned to release
+  `2025.1`. Each calls `crdc_use_report_release()` before its first read, so it reads
+  the 2025.1 tag on Hugging Face whatever `export/` holds; `REPORT_RELEASE` in
+  `R/crdc_path.R` names the release.
   Do not re-point them at a newer release without asking.
 
 ## Data and machines

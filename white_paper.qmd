@@ -74,6 +74,7 @@ library(dplyr); library(tidyr); library(stringr); library(knitr)
 library(duckdb)                           # attaches DBI (dbGetQuery) for get_prediction_*()
 source("R/funs.R")
 source("R/crdc_path.R"); source("R/model_registry.R"); source("R/paper_figures.R")
+crdc_use_report_release()                 # read release 2025.1, whatever export/ holds
 cv_apply_branding()                       # civilytics theme + logo on every figure
 h <- open_draws_view(); con <- h$con      # predicted_draws view over published parquet
 rdata       <- read_stage_df("stages/inputs/recent_data.parquet")

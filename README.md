@@ -113,10 +113,10 @@ tmp/                    Scratch: downloaded data/, duckdb_spill/, pages build, s
 
 ### How a document reproduces
 
-Each `.qmd` reads **published artifacts** through `crdc_path()` — set
-`CRDC_ARTIFACTS=export` to read locally (owner) or use the default `hf://…`
-(new user) — and never touches the `_targets/` store, so it renders standalone
-(`quarto render`). The same docs are also `cue="never"` render targets in
+Each `.qmd` reads **published artifacts** through `crdc_path()` and never touches
+the `_targets/` store, so it renders standalone (`quarto render`). The white paper,
+supplement and social posts read release 2025.1 from Hugging Face, whatever `export/`
+holds; the big files cache locally on first use. The same docs are also `cue="never"` render targets in
 `_targets.R`. See [`docs/data-stages.md`](docs/data-stages.md) and
 [Reproduce the published artifacts](#reproduce-the-published-artifacts-no-model-run).
 
@@ -261,9 +261,7 @@ them. They read **published artifacts**, not the model store, so anyone can
 rebuild the paper/figures from a ~1.7 GB download instead of the full pipeline:
 
 ```bash
-# Owner (local artifacts already in export/):
-CRDC_ARTIFACTS=export scripts/render-artifacts.sh
-# New user (pull from Hugging Face; big objects cache on first use):
+# Pull release 2025.1 from Hugging Face (big objects cache on first use), then render:
 scripts/cache-artifacts.sh && scripts/render-artifacts.sh
 ```
 

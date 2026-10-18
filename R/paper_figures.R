@@ -35,8 +35,62 @@ close_draws_view <- function(h) {
 crdc_cached_path <- function(rel) {
   base <- crdc_artifacts_base()
   p <- if (!grepl("^(hf://|https://|s3://)", base)) file.path(base, rel)
-       else file.path(crdc_cache_dir(), rel)
+       else .crdc_cache_path(base, rel)
   if (file.exists(p) || dir.exists(p)) p else NA_character_
+}
+
+#' The LEA collapse as release 2025.1 ran it: crdc_lea_collapse() from R/funs.R at
+#' the 2025.1 release tag, copied unchanged except for its name.
+#'
+#' The reports pinned to 2025.1 read 2025.1's staged files, which carry stu_enroll
+#' but not the arr_enroll/ref_enroll columns the pipeline's collapse has needed
+#' since #9. Editing the pipeline function instead would mark every model target
+#' outdated. Do not update this copy to track the pipeline (#42).
+lea_collapse_2025_1 <- function(combined_data) {
+
+  combined_data <- combined_data |> filter(highest_grade_offered >= 7)
+
+  combined_data |>
+  select(LEAID, LEA_NAME, YEAR) |>
+  distinct_all() |>
+  group_by(LEAID) |>
+  mutate(last_name = ifelse(any(YEAR == "21-22"),
+                            LEA_NAME[YEAR == "21-22"],
+                            ifelse(any(YEAR == "17-18"),
+                            LEA_NAME[YEAR == "17-18"],
+                            LEA_NAME[YEAR == "15-16"]))) |>
+  ungroup() |>
+  select(LEAID, last_name) |>
+  distinct_all() -> lea_names_canonical
+
+combined_data <- left_join(combined_data |> select(-LEA_NAME),
+                          lea_names_canonical |>
+                            rename(LEA_NAME = last_name),
+                          by = join_by(LEAID))
+
+rm(lea_names_canonical)
+
+# Where there are more arrests than students we reduce
+  # arrests to be equal to the number of students enrolled
+  combined_data$ARRESTS[combined_data$ARRESTS > combined_data$stu_enroll] <-
+    combined_data$stu_enroll[combined_data$ARRESTS > combined_data$stu_enroll]
+  combined_data$REFERRALS[combined_data$REFERRALS  > combined_data$stu_enroll] <-
+    combined_data$stu_enroll[combined_data$REFERRALS  > combined_data$stu_enroll]
+
+# Collapse to district
+dist_ref_arr <- combined_data %>%
+  group_by(YEAR, LEA_STATE, LEAID, LEA_NAME, RACE, SEX) %>%
+  summarize(ARRESTS = sum(ARRESTS),
+            REFERRALS = sum(REFERRALS),
+            stu_enroll = sum(stu_enroll)) %>%
+  mutate(arrest_rate = scaled_rate(ARRESTS, stu_enroll, scale_factor = 1000),
+         referral_rate = scaled_rate(REFERRALS, stu_enroll, scale_factor = 1000)) %>%
+  group_by(YEAR, LEA_STATE, LEAID, LEA_NAME) |>
+  mutate(total_enroll = sum(stu_enroll[RACE != "TOTAL" &
+                                         SEX != "TOTAL"]),
+         total_referrals = sum(REFERRALS[RACE != "TOTAL" &
+                                         SEX != "TOTAL"]))
+
 }
 
 #' Read a tabular stage artifact into a data.frame via DuckDB.

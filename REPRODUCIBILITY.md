@@ -287,23 +287,29 @@ if the API DB is stamped with a different release. The publish mirrors `parquet/
 ## Artifact reproduction (Subsystem 3)
 
 The published documents — the white paper, results, applied examples, social
-posts, EDA, and descriptive reports — can be rebuilt **without** the model run, the
-`_targets/` store, or the draws DB. They read a small set of **published artifacts**
-instead, from release 2025.1, the release the white paper describes.
+posts and EDA — can be rebuilt **without** the model run, the `_targets/` store, or
+the draws DB. They read a small set of **published artifacts** instead, from release
+2025.1, the release the white paper describes. The per-wave descriptive reports are
+different: the pipeline renders them from the local build in `export/`.
 
 ### Where the docs read from — `crdc_path()` + `CRDC_ARTIFACTS`
 
 Every in-scope `.qmd` resolves data through `crdc_path()` (`R/crdc_path.R`), which
-returns a URI for a logical artifact path. The base is the `CRDC_ARTIFACTS` env
-var:
+returns a URI for a logical artifact path. The base is the `CRDC_ARTIFACTS` env var,
+and its default is the 2025.1 tag:
+`hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1`.
+Small artifacts are read directly from it; **big** ones (the draws parquet tree, the
+`stages/models/unified_m*.qs2` fits) cache once into `CRDC_CACHE` (default
+`tools::R_user_dir("crdc-arrests","cache")`), one folder per release, so later renders
+don't re-download and one release's files are never read as another's.
 
-- **Owner / local:** `export CRDC_ARTIFACTS=export` → reads `export/stages/…` and
-  `export/parquet/…` directly (no network, no cache).
-- **New user (default):** `hf://datasets/civilytics/crdc-school-arrest-rates@civilytics-crdc-arrests-2025.1`
-  → small artifacts read directly; **big** ones (the draws parquet tree, the
-  `stages/models/unified_m*.qs2` fits) cache once into `CRDC_CACHE`
-  (default `tools::R_user_dir("crdc-arrests","cache")`) so later renders don't
-  re-download.
+The white paper, supplement and social posts call `crdc_use_report_release()` before
+their first read. It sets `CRDC_ARTIFACTS` to the 2025.1 tag for that render, so they
+read 2025.1 even when `CRDC_ARTIFACTS=export` and `export/` holds a newer build. The
+release is the constant `REPORT_RELEASE` in `R/crdc_path.R`, and
+`R/check_read_contract.R` fails the tests if one of the three reads before the call.
+Setting `CRDC_ARTIFACTS=export` still points other readers, such as the per-wave
+descriptive reports, at the local build.
 
 Reads are native (DuckDB `read_parquet`, `qs2::qs_read`); `crdc_path()` only
 resolves a path and lazily caches — it does not wrap the read. The docs are

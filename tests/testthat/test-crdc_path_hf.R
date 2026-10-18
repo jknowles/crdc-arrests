@@ -55,3 +55,65 @@ test_that(".crdc_hf_auth is a no-op (no error) when no token is set", {
   on.exit({ DBI::dbDisconnect(con, shutdown = TRUE) }, add = TRUE)
   expect_identical(.crdc_hf_auth(con), con)
 })
+
+# --- Mirroring the draws tree (#42) -----------------------------------------
+# A DuckDB glob over the hive-partitioned tree lists each partition separately,
+# ~1,800 HF API calls against a quota of 500-1,000 per 5 minutes. The mirror lists
+# the tree once, paged, and downloads each file through its resolve URL.
+
+test_that(".crdc_next_link returns the Link header's next page, or NULL", {
+  next_url <- "https://huggingface.co/api/datasets/a/b/tree/r/parquet?cursor=xyz"
+  expect_equal(.crdc_next_link(list(link = sprintf('<%s>; rel="next"', next_url))), next_url)
+  expect_null(.crdc_next_link(list(`content-type` = "application/json")))
+  expect_null(.crdc_next_link(list(link = '<https://x>; rel="prev"')))
+})
+
+test_that(".crdc_hf_list follows the pages and keeps files only", {
+  pages <- list(
+    list(body = '[{"type":"directory","path":"parquet/model_id=m"},
+                  {"type":"file","path":"parquet/model_id=m/YEAR=21-22/data_0.parquet"},
+                  {"type":"file","path":"parquet/model_id=m/YEAR=21-22/data_1.parquet"}]',
+         headers = list(link = '<https://next.page>; rel="next"')),
+    list(body = '[{"type":"file","path":"parquet/model_id=n/YEAR=21-22/data_0.parquet"}]',
+         headers = list()))
+  urls <- character(0)
+  fetch <- function(url) { urls <<- c(urls, url); pages[[length(urls)]] }
+  files <- .crdc_hf_list("civilytics/x", "rel-1", "parquet", fetch = fetch)
+  expect_equal(files, c("parquet/model_id=m/YEAR=21-22/data_0.parquet",
+                        "parquet/model_id=m/YEAR=21-22/data_1.parquet",
+                        "parquet/model_id=n/YEAR=21-22/data_0.parquet"))
+  expect_equal(urls[1], "https://huggingface.co/api/datasets/civilytics/x/tree/rel-1/parquet?recursive=true&expand=false")
+  expect_equal(urls[2], "https://next.page")
+})
+
+test_that(".crdc_mirror_parquet downloads the listed files and moves them into place", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  files <- c("parquet/model_id=m/YEAR=21-22/data_0.parquet",
+             "parquet/model_id=n/YEAR=21-22/data_0.parquet")
+  got <- NULL
+  download <- function(urls, destfiles) {
+    got <<- urls
+    for (f in destfiles) { dir.create(dirname(f), recursive = TRUE); writeLines("x", f) }
+  }
+  .crdc_mirror_parquet("hf://datasets/civilytics/x@rel-1", "parquet", local,
+                       list_files = function(...) files, download = download)
+  expect_equal(got, paste0("https://huggingface.co/datasets/civilytics/x/resolve/rel-1/", files))
+  expect_true(file.exists(file.path(local, "model_id=m/YEAR=21-22/data_0.parquet")))
+  expect_true(file.exists(file.path(local, "model_id=n/YEAR=21-22/data_0.parquet")))
+  expect_false(dir.exists(paste0(local, ".partial")))
+})
+
+test_that(".crdc_mirror_parquet leaves no mirror behind when a download fails", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  download <- function(urls, destfiles) {
+    dir.create(dirname(destfiles[1]), recursive = TRUE); writeLines("x", destfiles[1])
+    stop("HTTP 429 from resolve")
+  }
+  expect_error(
+    .crdc_mirror_parquet("hf://datasets/civilytics/x@rel-1", "parquet", local,
+                         list_files = function(...) c("parquet/a/data_0.parquet",
+                                                      "parquet/b/data_0.parquet"),
+                         download = download),
+    "429")
+  expect_false(dir.exists(local))
+})
