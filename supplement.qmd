@@ -972,7 +972,7 @@ restriction.
 #| label: compute-enrollment-thresholds
 
 thr_data <- read_stage_df("stages/inputs/combined_model_data.parquet") |> filter(YEAR == "21-22")
-thr_data <- crdc_lea_collapse(thr_data)
+thr_data <- lea_collapse_2025_1(thr_data)   # the collapse as release 2025.1 ran it (#42)
 
 enrollment_threshold_summary <- thr_data |>
   filter(RACE == "TOTAL" & SEX == "TOTAL") |>

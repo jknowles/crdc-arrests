@@ -74,3 +74,34 @@ test_that("cv_apply_branding sets the civilytics theme; logo hook gated on magic
     expect_false(res)
   }
 })
+
+test_that("lea_collapse_2025_1 collapses 2025.1's school rows as release 2025.1 did", {
+  # 2025.1's staged files have stu_enroll but no arr_enroll/ref_enroll (#42).
+  suppressPackageStartupMessages(library(dplyr))
+  row <- function(sch, yr, name, grade, race, sex, arr, ref, enr)
+    data.frame(LEA_STATE = "RI", LEAID = "0000001", LEA_NAME = name, SCHID = sch,
+               YEAR = yr, RACE = race, SEX = sex, ARRESTS = arr, REFERRALS = ref,
+               stu_enroll = enr, highest_grade_offered = grade)
+  schools <- rbind(
+    row("A", "21-22", "New Name", 12, "BL", "M", 5, 7, 10),
+    row("A", "21-22", "New Name", 12, "WH", "F", 0, 1, 20),
+    row("A", "21-22", "New Name", 12, "TOTAL", "TOTAL", 5, 8, 30),
+    row("B", "21-22", "New Name", 8, "BL", "M", 12, 15, 10),     # both capped at 10
+    row("B", "21-22", "New Name", 8, "WH", "F", 1, 1, 5),
+    row("B", "21-22", "New Name", 8, "TOTAL", "TOTAL", 13, 16, 15),
+    row("C", "21-22", "New Name", 5, "BL", "M", 100, 100, 200),  # below grade 7: dropped
+    row("A", "17-18", "Old Name", 12, "BL", "M", 1, 1, 10))
+  out <- as.data.frame(dplyr::ungroup(lea_collapse_2025_1(schools)))
+  out <- out[order(out$YEAR, out$RACE), ]
+
+  expect_equal(unique(out$LEA_NAME), "New Name")   # the latest wave's name
+  y22 <- out[out$YEAR == "21-22", ]
+  expect_equal(y22$RACE, c("BL", "TOTAL", "WH"))
+  expect_equal(y22$ARRESTS, c(15, 18, 1))
+  expect_equal(y22$REFERRALS, c(17, 23, 2))
+  expect_equal(y22$stu_enroll, c(20, 45, 25))
+  expect_equal(y22$arrest_rate, c(750, 400, 40))
+  expect_equal(y22$total_enroll, rep(45, 3))      # race-by-sex cells, TOTAL excluded
+  expect_equal(y22$total_referrals, rep(19, 3))
+  expect_equal(out$ARRESTS[out$YEAR == "17-18"], 1)
+})
