@@ -76,8 +76,9 @@ HPD (smallest-width) at the requested mass (50/80/95). Rate bounds are count
 bounds divided by enrollment.
 
 ## Sample restrictions (from models.md)
-Total enrollment >= 30; highest grade > 7; arrests/referrals capped at enrollment;
-RACE in {AM,BL,HI,WH}; TOTAL not modeled for subgroups; PR excluded.
+Total enrollment >= 30; schools whose highest grade is 7 or above; arrests/referrals
+capped at enrollment; RACE in {AM,BL,HI,WH}; TOTAL not modeled for subgroups; PR
+excluded.
 
 ## Reserve codes and missing reports
 CRDC marks a cell it has no count for with a negative reserve code. From 2026.1:
@@ -141,20 +142,20 @@ below 1.01. The other five are district intercepts:
 | 5103240 | Richmond City Public Schools (VA) | 1.0105 | 1,178 |
 | 1734510 | Rockford SD 205 (IL) | 1.0102 | 1,076 |
 
-The other nine fits ran 3,500 iterations. Each stratified model is eight fits, one per
-race and sex.
+The other nine fits ran the iterations below per chain, half of them warmup. Each
+stratified model is eight fits, one per race and sex.
 
-| model | fits | max R-hat | parameters with R-hat > 1.01 | min bulk ESS | min tail ESS | min BFMI |
-|-------|------|-----------|------------------------------|--------------|--------------|----------|
-| unified_m1 | 1 | 1.021 | 36 of 16,322 | 341 | 648 | 0.75 |
-| unified_m2 | 1 | 1.017 | 21 of 16,323 | 414 | 1,102 | 0.83 |
-| unified_m4 | 1 | 1.010 | 1 of 17,364 | 394 | 845 | 1.21 |
-| unified_m5 | 1 | 1.019 | 45 of 17,365 | 326 | 714 | 1.12 |
-| stratified_m1 | 8 | 1.019 | 27 of 107,284 | 283 | 535 | 0.86 |
-| stratified_m2 | 8 | 1.013 | 1 of 107,300 | 500 | 1,021 | 0.86 |
-| stratified_m3 | 8 | 1.020 | 178 of 125,199 | 183 | 330 | 1.15 |
-| stratified_m4 | 8 | 1.012 | 1 of 125,207 | 596 | 1,138 | 1.18 |
-| stratified_m5 | 8 | 1.022 | 30 of 125,215 | 521 | 930 | 1.20 |
+| model | fits | iterations | max R-hat | parameters with R-hat > 1.01 | min bulk ESS | min tail ESS | min BFMI |
+|-------|------|------------|-----------|------------------------------|--------------|--------------|----------|
+| unified_m1 | 1 | 3,500 | 1.021 | 36 of 16,322 | 341 | 648 | 0.75 |
+| unified_m2 | 1 | 3,500 | 1.017 | 21 of 16,323 | 414 | 1,102 | 0.83 |
+| unified_m4 | 1 | 4,000 | 1.010 | 1 of 17,364 | 394 | 845 | 1.21 |
+| unified_m5 | 1 | 4,000 | 1.019 | 45 of 17,365 | 326 | 714 | 1.12 |
+| stratified_m1 | 8 | 2,000 | 1.019 | 27 of 107,284 | 283 | 535 | 0.86 |
+| stratified_m2 | 8 | 3,500 | 1.013 | 1 of 107,300 | 500 | 1,021 | 0.86 |
+| stratified_m3 | 8 | 3,500 | 1.020 | 178 of 125,199 | 183 | 330 | 1.15 |
+| stratified_m4 | 8 | 4,300 | 1.012 | 1 of 125,207 | 596 | 1,138 | 1.18 |
+| stratified_m5 | 8 | 4,000 | 1.022 | 30 of 125,215 | 521 | 930 | 1.20 |
 
 ### Likely reporting errors, kept as reported
 Three districts report arrest counts that look like reporting errors. They are in the
