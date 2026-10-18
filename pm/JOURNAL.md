@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-10-18 · release · 2026.1 published as a preliminary update; 2025.1 stays the paper's release
+
+**Why:** 2026.1 adds 2023-24 and New York City and stops counting unreported schools as zero, but it has not been vetted the way 2025.1 was for the white paper. So it ships as a preliminary update, and 2025.1 stays the release to cite. DeKalb's m3 estimate from the refit draws is 311 (#38), not the 310 in decision 0003.
+**Obligates:** #13 (closes once jaredknowles.com PR #81 merges and the docs site, HF card and API carry 78bf40e), #42, #43, #44
+**Refs:** #38, PRs #39 #40 #41, a9ecb4a, 78bf40e, HF tag civilytics-crdc-arrests-2026.1, deploy-api run 2969, decisions 0002 and 0003
+
 ## 2026-10-16 · release · release string set once, pooled inputs renamed, euler rebuilt
 
 **Why:** the 2026.1 tag can't change once published, so the release string, the staged file names and the stages upload had to be right first. The citation stays the white paper, because the 2026.1 estimates are preliminary.
