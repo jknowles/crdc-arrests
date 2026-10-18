@@ -43,6 +43,16 @@ brew install pkg-config cairo gdal openssl gettext gcc
 > PKG_CONFIG_PATH=/opt/homebrew/lib/pkgconfig:/opt/homebrew/share/pkgconfig:/opt/homebrew/opt/openssl@3/lib/pkgconfig:/opt/homebrew/opt/cairo/lib/pkgconfig:/opt/homebrew/opt/gdal/lib/pkgconfig:/opt/homebrew/opt/gettext/lib/pkgconfig
 > ```
 
+> **gettext and nlme notes** (from the 2026.1 setup on an Apple Silicon Mac):
+>
+> - `data.table` and `nlme` need Homebrew gettext's headers to compile, because the
+>   R 4.6.0 installer's `/opt/R/arm64` has none. Put
+>   `CPPFLAGS += -I/opt/homebrew/opt/gettext/include` in a Makevars file and point
+>   `R_MAKEVARS_USER` at it for the `renv::restore()`.
+> - The lockfile's `nlme` 3.1-168 compiles Fortran, so it needs the gfortran setup
+>   above. The 2026.1 machine had no gfortran and used the `nlme` 3.1-169 that ships
+>   with R 4.6.0 instead. brms imports `nlme` but does not use it when sampling.
+
 ### Linux (Ubuntu / Debian)
 
 ```bash
@@ -71,6 +81,8 @@ CXXFLAGS += -Wno-deprecated-declarations
 ```
 
 Then run `cmdstanr::rebuild_cmdstan()` once to recompile the CmdStan utilities.
+`STAN_THREADS=true` has to be in `make/local` when CmdStan 2.37.0 is built: a CmdStan
+built without it cannot fit the models' threaded chains, so rebuild after adding it.
 
 > #### ⚠️ Do NOT add aggressive optimisation flags
 >
@@ -141,8 +153,17 @@ missing Quarto warns here rather than failing the render targets mid-run).
 ## Obtaining the source data
 
 See [`DOWNLOAD_GUIDE.md`](DOWNLOAD_GUIDE.md). `Rscript download_crdc_files.R --auto`
-extracts the three CRDC waves to exactly the paths `_targets.R` expects (the
+extracts the four CRDC waves to exactly the paths `_targets.R` expects (the
 contract is asserted by `tests/testthat/test-download-paths.R`).
+
+The waves are listed once, in `R/crdc_waves.R`. `_targets.R` maps over that list and
+derives every per-wave target from it, and `RECENT_YEAR` there names the wave the
+recent-year models fit.
+
+The CRDC-to-CCD school crosswalk is vendored in `data/crdc_ncessch_crosswalk.csv`, so
+a run does not need to rebuild it. To rebuild it from the 2021-22 and 2023-24 Appendix
+Workbooks, run `Rscript data-raw/crdc_crosswalk.R`. It needs `readxl`, which is not in
+`renv.lock`.
 
 ## Running
 
@@ -151,12 +172,15 @@ library(targets)
 tar_make()          # the FULL run — see the warning below
 ```
 
-### ⚠️ The full run takes DAYS
+### ⚠️ The full run takes about a day
 
-Fitting every unified + stratified Bayesian model is enormous. On a **24-core /
-128 GB** machine the full `tar_make()` takes on the order of **several days** of
-continuous compute. (A hypothetical Model 6 was abandoned after 7 days.) Plan
-accordingly, and prefer to validate your setup first:
+Fitting every unified + stratified Bayesian model is enormous. The 2026.1 run took
+**22 h 40 min** on a 32-core, 256 GB Apple Silicon Mac Studio, using 24 cores
+(`CRDC_CORES=24 CRDC_NTHREADS=3 CRDC_DUCKDB_CAP_GB=32`). Refitting `unified_m3_mod`
+alone with its longer settings took another 17 h 37 min. Six crew workers crashed
+during the run and were retried automatically; retried targets rebuild from scratch,
+so the outputs are unaffected. (A hypothetical Model 6 was abandoned after 7 days.)
+Plan accordingly, and prefer to validate your setup first:
 
 ```bash
 scripts/smoke-pipeline.sh   # DEV_MODE: builds unified_m1_mod + upstream in minutes
@@ -172,29 +196,61 @@ Tune via environment variables (no need to edit `_targets.R`):
 | `CRDC_CORES` | physical cores | total cores the pipeline may use |
 | `CRDC_NTHREADS` | 4 | threads **per chain** (raise to finish each chain faster with fewer running at once) |
 | `CRDC_NCHAINS` | 4 | chains per model |
+| `CRDC_DUCKDB_CAP_GB` | 64 | per-instance cap, in GB, on DuckDB's `memory_limit` in the draws and artifact targets. 2026.1 ran with 32 |
 | `CRDC_DEV_MODE` | FALSE | `true` → reduced iters + high enrollment cap (smoke) |
 
-Rough guidance:
+Chains run `CRDC_CORES %/% CRDC_NTHREADS` at a time. When that is more than
+`CRDC_NCHAINS`, whole models run in parallel, `(CRDC_CORES %/% CRDC_NTHREADS) %/%
+CRDC_NCHAINS` of them; otherwise one model runs at a time. At 24 cores the defaults
+give 6 chains, so one model at a time on 16 of the 24 cores. Rough guidance:
 
 | Cores | RAM | Suggested settings |
 |-------|-----|--------------------|
-| ≥ 24 | ≥ 128 GB | defaults (`NCHAINS=4`, `NTHREADS=4`) — full speed |
-| 12-16 | 64 GB | `CRDC_NTHREADS=4`, expect fewer concurrent chains; watch RSS |
+| 32 | ≥ 128 GB | defaults (`NCHAINS=4`, `NTHREADS=4`): two models at a time |
+| 24 | ≥ 128 GB | `CRDC_NTHREADS=3`: two models at a time. The 2026.1 run used this |
+| 12-16 | 64 GB | `CRDC_NTHREADS=4`, one model at a time; watch RSS |
 | 8 | 32 GB | `CRDC_NTHREADS=8 CRDC_NCHAINS=4` (1 chain at a time) or use `CRDC_DEV_MODE=true` |
 | memory pressure | — | lower `CRDC_CORES`, raise `CRDC_NTHREADS`, or raise `enroll_cap` |
 
+**Rebuild with the run's settings.** `CRDC_CORES` and `CRDC_NTHREADS` feed every
+model target (`cores = NCHAINS`, `threads = threading(NTHREADS)`). Rebuilding anything
+downstream of the models with different values, or with a bare `tar_make()`, marks all
+10 models outdated and refits them. For 2026.1 that means
+`CRDC_CORES=24 CRDC_NTHREADS=3`.
+
 ### Per-stage resource costs (post-modeling artifact build)
+
+Measured on the 2026.1 run:
 
 | Stage | Cost |
 |-------|------|
-| Draws DB (`posterior_db`) | ~69 GB DuckDB, ~1.14 B rows |
-| Summary API DB (`api_db`) | ~15 min, bounded memory + spill |
-| Parquet export (`draws_parquet`) | ~3.6 min, chunked per `model_id` |
+| Draws DB (`posterior_db`) | 28 min; 7.1 GB DuckDB, 1,456,422,000 rows, no indexes |
+| Summary API DB (`api_db`) | 11–13 min; 325 MB |
+| Parquet export (`draws_parquet`) | 2–3 min, chunked per `model_id`; 1.7 GB |
 
-The artifact-build targets bound DuckDB `memory_limit` (~70% of RAM), cap threads,
-and spill to `tmp/duckdb_spill`, so they complete on a 63 GB box. They retain the
+The three targets bound DuckDB's `memory_limit`, cap threads, and spill to
+`tmp/duckdb_spill`. The limit is the smaller of `CRDC_DUCKDB_CAP_GB` and 70% of RAM
+divided by the number of DuckDB jobs that can run at once: one for `posterior_db`, and
+two for `api_db` and `draws_parquet`, which can run side by side.
+
+`memory_limit` is a spill threshold, not a cap on the process. It bounds DuckDB's
+buffers but not results pulled into R or ART indexes, so a process can exceed it:
+`api_db` peaked at 53 GiB under a 30 GiB limit in a pre-run test, and with the cap at
+16, `draws_parquet` peaked at 45.6 GiB against `api_db`'s 31.8. The targets retain the
 DuckDB driver for the connection lifetime (an anonymous driver can be garbage-
 collected mid-job → "Invalid connection").
+
+### Two phases on two machines
+
+The 2026.1 release was built in two phases:
+
+1. **Ingest and prep** (everything upstream of the models) on a Linux workstation.
+2. **Models, draws and the published artifacts** on the Mac Studio above.
+
+To hand off between them, commit and push `_targets/meta/meta` from the first machine,
+let the `_targets/objects` store finish syncing to the second, then run `tar_make()`
+there with the settings above. Run long jobs in `tmux`, and on macOS under
+`caffeinate`, so that a closed terminal or a sleeping machine does not stop the run.
 
 ## Determinism
 
@@ -204,22 +260,32 @@ the models sample with threaded Stan (`threads = threading(NTHREADS)`), and
 floating-point reduction order across threads varies, so exact draw values differ
 run to run while posterior summaries are equivalent.
 
+Rebuilding the API DB from the same draws is exact except for `count_sd`, which can
+differ at about 1e-15 relative, because DuckDB's parallel aggregation sums in a
+different order. Every other API column matched exactly.
+
 ## Provenance & resuming
 
 `targets` caches every step in the `_targets/` store, so an interrupted run
 resumes where it stopped: re-run `tar_make()` and only stale/incomplete targets
 rebuild. `tar_progress()` / `tar_meta()` report status; logs are under
-`_targets/meta/`. The published data release tag is
-`civilytics-crdc-arrests-2025.1` (written into the API DB `meta` table).
+`_targets/meta/`.
+
+The release a run builds is set once, as `DATA_RELEASE` in `R/data_release.R`;
+2026.1's is `civilytics-crdc-arrests-2026.1`. `api_db` writes it into the API DB's
+`meta` table. `scripts/publish_all.R` tags the Hugging Face upload with it, and stops
+if the API DB is stamped with a different release. The publish mirrors `parquet/` and
+`stages/` to the dataset's `main` branch, so a file removed locally is removed from
+`main` too; earlier tags keep their files.
 
 ---
 
 ## Artifact reproduction (Subsystem 3)
 
 The published documents — the white paper, results, applied examples, social
-posts, EDA, and descriptive reports — can be rebuilt **without** the ~7-day model
-run, the 18 GB `_targets/` store, or the 69 GB draws DB. They read a small set of
-**published artifacts** instead.
+posts, EDA, and descriptive reports — can be rebuilt **without** the model run, the
+`_targets/` store, or the draws DB. They read a small set of **published artifacts**
+instead, from release 2025.1, the release the white paper describes.
 
 ### Where the docs read from — `crdc_path()` + `CRDC_ARTIFACTS`
 
@@ -296,6 +362,8 @@ floating-point, figure pixels may differ trivially. Figure dimensions/DPI are
 pinned in each doc's YAML.
 
 ### Download sizes
+
+From release 2025.1:
 
 | What | Size |
 |---|---|
