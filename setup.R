@@ -5,6 +5,7 @@
 # sanity checks. Does NOT fit any models — see scripts/smoke-pipeline.sh for that.
 
 message("== CRDC pipeline setup ==")
+source("R/cmdstan_setup.R")   # base R: the make/local the models need, and the flags that break them
 
 ## 1. Restore the locked R package library --------------------------------
 if (!requireNamespace("renv", quietly = TRUE)) {
@@ -22,15 +23,20 @@ if (!requireNamespace("cmdstanr", quietly = TRUE)) {
 have_cmdstan <- tryCatch(!is.null(cmdstanr::cmdstan_version(error_on_NA = FALSE)),
                          error = function(e) FALSE)
 if (!have_cmdstan) {
-  cmdstanr::install_cmdstan(version = "2.37.0")
-  # Native-tuned build (matches the published environment).
-  cpp_options <- list(
-    "CXXFLAGS += -march=native -mtune=native -DEIGEN_USE_BLAS -DEIGEN_USE_LAPACKE",
-    "LDLIBS += -lblas -llapack -llapacke")
-  cmdstanr::cmdstan_make_local(cpp_options = cpp_options, append = TRUE)
-  cmdstanr::rebuild_cmdstan()
+  # Stock build plus threading, written to make/local before the one build.
+  cmdstanr::install_cmdstan(version = "2.37.0", cpp_options = as.list(CMDSTAN_MAKE_LOCAL))
 } else {
   message("    CmdStan already present: ", cmdstanr::cmdstan_path())
+  make_local <- file.path(cmdstanr::cmdstan_path(), "make", "local")
+  problems <- cmdstan_make_local_problems(
+    if (file.exists(make_local)) readLines(make_local, warn = FALSE) else character(0))
+  if (length(problems)) {
+    message("    WARNING: ", make_local, ":")
+    for (p in problems) message("             ", p)
+    message("             Set it to these lines, then run cmdstanr::rebuild_cmdstan():")
+    for (l in CMDSTAN_MAKE_LOCAL) message("               ", l)
+    message("             REPRODUCIBILITY.md, 'CmdStan compiler flags', explains why.")
+  }
 }
 
 ## 3. Sanity checks --------------------------------------------------------

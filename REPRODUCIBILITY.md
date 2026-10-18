@@ -147,9 +147,12 @@ source("setup.R")   # renv::restore() + install_cmdstan(2.37.0) + sanity checks
 ```
 
 `setup.R` restores the locked package library, installs/points to CmdStan 2.37.0
-(with the `-march=native` BLAS/LAPACK flags), and runs sanity checks (tarchetypes
-loads, CmdStan resolves, DuckDB round-trips, and the Quarto CLI is found — a
-missing Quarto warns here rather than failing the render targets mid-run).
+with the `make/local` above, and runs sanity checks (tarchetypes loads, CmdStan
+resolves, DuckDB round-trips, and the Quarto CLI is found — a missing Quarto warns
+here rather than failing the render targets mid-run). When CmdStan is already
+installed, `setup.R` leaves it alone but warns if its `make/local` lacks
+`STAN_THREADS=true` or sets one of the flags above. The lines and the flag list live
+in `R/cmdstan_setup.R`.
 
 ## Obtaining the source data
 
