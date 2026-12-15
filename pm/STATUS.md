@@ -7,11 +7,10 @@
 
 ## Where this stands
 
-Release 2026.1 is published as a preliminary update that adds 2023-24 and New York City, and 2025.1 is still the release to cite. The API and the public demo app both serve 2026.1. The next small job is #53, which stops an interrupted model download from being used as if it were complete. The two API requests, district totals (#3) and a 90% interval (#5), are best planned together, and #3 first needs a decision about what "total" covers.
+Release 2026.1 is published as a preliminary update that adds 2023-24 and New York City, and 2025.1 is still the release to cite. The API and the public demo app both serve 2026.1. Downloads of the published draws and model fits are now safe to interrupt and to run two at a time (#48, #53). The two API requests, district totals (#3) and a 90% interval (#5), are best planned together, and #3 first needs a decision about what "total" covers.
 
 ## Ready to work on next
 
-- **#53** An interrupted model download is later read as complete · `ws/release` — nothing is blocking it; something is currently wrong
 - **#3** Enhancement: district-level (TOTAL) estimates endpoint on crdc-api · `ws/api` — nothing is blocking it
 - **#5** Enhancement: support a 90% interval on the estimates API · `ws/api` — nothing is blocking it
 
@@ -29,7 +28,7 @@ Release 2026.1 is published as a preliminary update that adds 2023-24 and New Yo
 | CRDC and CCD ingest and cleaning | 0 | 0 | 0 | no |
 | Bayesian models and draws | 0 | 2 | 1 | no |
 | Estimates API and docs site | 0 | 3 | 0 | no |
-| Published artifacts: HF dataset, tags, stages | 3 | 2 | 1 | **yes** |
+| Published artifacts: HF dataset, tags, stages | 1 | 1 | 1 | **yes** |
 | Paper, supplement, reports and posts | 0 | 0 | 0 | no |
 
 ## Recent decisions
@@ -48,9 +47,9 @@ Release 2026.1 is published as a preliminary update that adds 2023-24 and New Yo
 
 _Nothing blocks anything else, so there is no graph to draw._
 
-- Marker: `7d82f501` (2026-10-18)
-- Commits since: 5
-- Open issues: 7
+- Marker: `babc2f59` (2026-12-15)
+- Commits since: 1
+- Open issues: 6
 
 </details>
 
