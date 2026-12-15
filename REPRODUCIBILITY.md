@@ -306,6 +306,10 @@ Small artifacts are read directly from it; **big** ones (the draws parquet tree,
 `tools::R_user_dir("crdc-arrests","cache")`), one folder per release, so later renders
 don't re-download and one release's files are never read as another's.
 
+A model fit cached before December 15, 2026 may be incomplete: an interrupted download
+used to be kept and read as if it were whole (#53). If a fit fails to load, delete its
+file under `stages/models/` in the cache and it downloads again.
+
 The white paper, supplement and social posts call `crdc_use_report_release()` before
 their first read. It sets `CRDC_ARTIFACTS` to the 2025.1 tag for that render, so they
 read 2025.1 even when `CRDC_ARTIFACTS=export` and `export/` holds a newer build. The

@@ -252,3 +252,53 @@ test_that(".crdc_with_retry still retries a 5xx (#48)", {
   fn <- function() { calls <<- calls + 1L; if (calls < 2L) stop("HTTP 503 from https://x"); "ok" }
   expect_equal(suppressMessages(.crdc_with_retry(fn, base_wait = 0)), "ok")
 })
+
+# --- Model fits download whole or not at all (#53) --------------------------
+
+model_rel <- "stages/models/unified_m4.qs2"
+hf_base <- "hf://datasets/civilytics/x@rel-1"
+model_cache <- function(cache) file.path(cache, "rel-1", model_rel)
+
+test_that("an interrupted model download is not read as complete (#53)", {
+  cache <- withr::local_tempdir()
+  withr::local_envvar(CRDC_CACHE = cache, CRDC_ARTIFACTS = hf_base)
+  local <- model_cache(cache)
+  cut_off <- function(urls, destfiles) {
+    writeLines("half a file", destfiles)
+    stop("Timeout was reached")
+  }
+  expect_error(crdc_path(model_rel, download = cut_off), "Timeout")
+  expect_length(list.files(dirname(local)), 0)
+
+  # The next call downloads again, and returns the whole file.
+  got <- NULL
+  whole <- function(urls, destfiles) { got <<- urls; writeLines("whole", destfiles) }
+  expect_equal(crdc_path(model_rel, download = whole), local)
+  expect_equal(got, paste0("https://huggingface.co/datasets/civilytics/x/resolve/rel-1/", model_rel))
+  expect_equal(readLines(local), "whole")
+  expect_equal(list.files(dirname(local)), basename(local))
+})
+
+test_that("a cached model is returned without downloading (#53)", {
+  cache <- withr::local_tempdir()
+  withr::local_envvar(CRDC_CACHE = cache, CRDC_ARTIFACTS = hf_base)
+  write_files(NULL, model_cache(cache))
+  expect_equal(crdc_path(model_rel, download = function(...) stop("should not download")),
+               model_cache(cache))
+})
+
+test_that("two downloads of one model at once both end with the whole file (#53)", {
+  cache <- withr::local_tempdir()
+  withr::local_envvar(CRDC_CACHE = cache, CRDC_ARTIFACTS = hf_base)
+  whole <- function(urls, destfiles) writeLines("whole", destfiles)
+  # A second download runs start to finish while the first is still going.
+  outer <- function(urls, destfiles) {
+    writeLines("half", destfiles)
+    crdc_path(model_rel, download = whole)
+    expect_equal(readLines(destfiles), "half")
+    writeLines("whole", destfiles)
+  }
+  expect_no_warning(local <- crdc_path(model_rel, download = outer))
+  expect_equal(readLines(local), "whole")
+  expect_equal(list.files(dirname(local)), basename(local))
+})

@@ -203,22 +203,31 @@ crdc_cache_dir <- function() {
   unlink(staging[!is.na(age) & age > .CRDC_STALE_STAGING_SECS], recursive = TRUE)
 }
 
-# Mirror an HF dataset folder (the draws tree) to `local` once: list it, download
-# each file, then move the finished copy into place, so a failed mirror is never
-# read as a complete cache. Each call stages into its own folder, because
-# tar_make() can render two reports at once and both then start this mirror. The
-# first to finish wins; the other finds `local` in place and uses it.
+# Put a cached file or folder at `local` by having `fill` write it to a staging path
+# first, then moving the finished copy into place, so an interrupted download is
+# never read as complete. Each call stages separately, because tar_make() can render
+# two reports at once and both then want the same artifact. Whichever finishes second
+# uses the copy already at `local`, or replaces it with an identical one.
+.crdc_stage_into <- function(local, fill) {
+  dir.create(dirname(local), recursive = TRUE, showWarnings = FALSE)
+  staging <- tempfile(paste0(basename(local), ".partial-"), tmpdir = dirname(local))
+  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
+  fill(staging)
+  moved <- suppressWarnings(file.rename(staging, local))
+  if (!moved && !file.exists(local)) stop("Could not move the download into ", local, ".")
+  invisible(local)
+}
+
+# Mirror an HF dataset folder (the draws tree) to `local` once: list it, then
+# download each file.
 .crdc_mirror_parquet <- function(base, rel, local, list_files = .crdc_hf_list,
                                  download = .crdc_hf_download) {
   hf <- .crdc_hf_parts(base)
   files <- list_files(hf$repo, hf$rev, rel)
   if (!length(files)) stop("No files under ", rel, " at ", base, ".")
-  staging <- tempfile(paste0(basename(local), ".partial-"), tmpdir = dirname(local))
-  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
-  download(.crdc_http(base, files), file.path(staging, substring(files, nchar(rel) + 2)))
-  moved <- suppressWarnings(file.rename(staging, local))
-  if (!moved && !dir.exists(local)) stop("Could not move the mirror into ", local, ".")
-  invisible(local)
+  .crdc_stage_into(local, function(staging) {
+    download(.crdc_http(base, files), file.path(staging, substring(files, nchar(rel) + 2)))
+  })
 }
 
 # Mirror the draws tree from a non-HF base (s3://) with a DuckDB COPY.
@@ -234,7 +243,8 @@ crdc_cache_dir <- function() {
   invisible(local)
 }
 
-crdc_path <- function(rel) {
+# `download` fetches one model fit; it is an argument so the tests can run offline.
+crdc_path <- function(rel, download = .crdc_hf_download) {
   base <- crdc_artifacts_base()
   # Local base: return the file path directly (no network, no cache).
   if (!grepl("^(hf://|https://|s3://)", base)) {
@@ -254,11 +264,9 @@ crdc_path <- function(rel) {
     if (grepl("^hf://datasets/", base)) .crdc_mirror_parquet(base, rel, local)
     else .crdc_copy_parquet(paste0(base, "/", rel), local)
   } else {
-    url   <- .crdc_http(base, rel)
-    token <- .crdc_hf_token()
-    hdrs  <- if (nzchar(token)) c(Authorization = paste("Bearer", token)) else NULL
-    .crdc_with_retry(function()
-      utils::download.file(url, local, mode = "wb", quiet = TRUE, headers = hdrs))
+    # Not download.file(): it gives up after getOption("timeout"), 60 seconds by
+    # default, and these files run to several gigabytes (#53).
+    .crdc_stage_into(local, function(staging) download(.crdc_http(base, rel), staging))
   }
   local
 }
