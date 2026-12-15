@@ -78,13 +78,14 @@ crdc_cache_dir <- function() {
 
 # Run fn(), retrying on transient HuggingFace rate-limit / HTTP errors with
 # exponential backoff. Re-raises non-retryable errors immediately and the last
-# error after exhausting attempts.
+# error after exhausting attempts. Of the HTTP errors, only 429 and 5xx are
+# retried: a 404 (bad revision) or 403 (private repo) fails the same way each time.
 .crdc_with_retry <- function(fn, tries = 5L, base_wait = 2) {
   for (i in seq_len(tries)) {
     out <- tryCatch(fn(), error = function(e) e)
     if (!inherits(out, "error")) return(out)
     msg <- conditionMessage(out)
-    retryable <- grepl("429|rate.?limit|HTTP (4|5)[0-9][0-9]|timeout|temporar",
+    retryable <- grepl("\\b429\\b|rate.?limit|HTTP 5[0-9][0-9]|timeout|temporar",
                        msg, ignore.case = TRUE)
     if (!retryable || i == tries) stop(out)
     wait <- base_wait * 2^(i - 1L)
@@ -141,46 +142,69 @@ crdc_cache_dir <- function() {
   files
 }
 
+# Which failed downloads are worth fetching again: 429, 5xx, and connections that
+# dropped. A connection that was never made (offline, or a bad host) is not.
+.crdc_download_retryable <- function(res) {
+  unreachable <- grepl("Could not (resolve|connect)", res$error)
+  res$status_code == 429 | res$status_code >= 500 |
+    (!res$success & res$status_code < 400 & !unreachable)
+}
+
+# The distinct reasons in a set of failed downloads, e.g. "HTTP 404, HTTP 503".
+.crdc_download_reasons <- function(res) {
+  reason <- ifelse(res$status_code >= 400, paste("HTTP", res$status_code), res$error)
+  paste(unique(reason), collapse = ", ")
+}
+
 # Download `urls` to `destfiles` in parallel, with HF_TOKEN when one is set.
 # Resolve URLs count against HF's download quota, not the API quota. Files that
-# fail are fetched again with backoff; the call stops if any still fail.
-.crdc_hf_download <- function(urls, destfiles, tries = 5L, base_wait = 2) {
+# fail for a passing reason are fetched again with backoff. The call stops at once
+# on an error a retry cannot fix, and after `tries` attempts otherwise. `fetch` is
+# an argument so the tests can run offline.
+.crdc_hf_download <- function(urls, destfiles, tries = 5L, base_wait = 2,
+                              fetch = curl::multi_download) {
   for (d in unique(dirname(destfiles))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
   token <- .crdc_hf_token()
   opts  <- if (nzchar(token)) list(httpheader = paste("Authorization: Bearer", token)) else list()
   todo  <- seq_along(urls)
   for (i in seq_len(tries)) {
-    res <- do.call(curl::multi_download,
-                   c(list(urls[todo], destfiles[todo], progress = FALSE), opts))
+    res <- do.call(fetch, c(list(urls[todo], destfiles[todo], progress = FALSE), opts))
     failed <- !res$success | res$status_code >= 400
     unlink(destfiles[todo][failed])
     todo <- todo[failed]
     if (!length(todo)) return(invisible(destfiles))
+    res <- res[failed, ]
+    permanent <- !.crdc_download_retryable(res)
+    if (any(permanent)) {
+      stop(sprintf("%d of %d downloads failed (%s), e.g. %s", sum(permanent), length(urls),
+                   .crdc_download_reasons(res[permanent, ]), urls[todo[permanent][1]]))
+    }
     if (i < tries) {
-      message(sprintf("%d of %d downloads failed (HTTP %s); retrying in %ds...",
-                      length(todo), length(urls),
-                      paste(unique(res$status_code[failed]), collapse = ", "),
-                      base_wait * 2^(i - 1L)))
-      Sys.sleep(base_wait * 2^(i - 1L))
+      wait <- base_wait * 2^(i - 1L)
+      message(sprintf("%d of %d downloads failed (%s); retrying in %ds...",
+                      length(todo), length(urls), .crdc_download_reasons(res), wait))
+      Sys.sleep(wait)
     }
   }
-  stop(sprintf("HTTP 429 or other errors: %d of %d downloads still failing, e.g. %s",
-               length(todo), length(urls), urls[todo[1]]))
+  stop(sprintf("%d of %d downloads still failing after %d attempts (%s), e.g. %s",
+               length(todo), length(urls), tries, .crdc_download_reasons(res), urls[todo[1]]))
 }
 
 # Mirror an HF dataset folder (the draws tree) to `local` once: list it, download
-# each file, then move the finished copy into place. A failed mirror leaves only
-# the `.partial` staging folder, which the next attempt clears, so it is never
-# read as a complete cache.
+# each file, then move the finished copy into place, so a failed mirror is never
+# read as a complete cache. Each call stages into its own folder, because
+# tar_make() can render two reports at once and both then start this mirror. The
+# first to finish wins; the other finds `local` in place and uses it.
 .crdc_mirror_parquet <- function(base, rel, local, list_files = .crdc_hf_list,
                                  download = .crdc_hf_download) {
   hf <- .crdc_hf_parts(base)
   files <- list_files(hf$repo, hf$rev, rel)
   if (!length(files)) stop("No files under ", rel, " at ", base, ".")
-  staging <- paste0(local, ".partial")
-  unlink(staging, recursive = TRUE)
+  staging <- tempfile(paste0(basename(local), ".partial-"), tmpdir = dirname(local))
+  on.exit(unlink(staging, recursive = TRUE), add = TRUE)
   download(.crdc_http(base, files), file.path(staging, substring(files, nchar(rel) + 2)))
-  if (!file.rename(staging, local)) stop("Could not move the mirror into ", local, ".")
+  moved <- suppressWarnings(file.rename(staging, local))
+  if (!moved && !dir.exists(local)) stop("Could not move the mirror into ", local, ".")
   invisible(local)
 }
 

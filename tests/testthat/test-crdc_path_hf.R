@@ -117,3 +117,119 @@ test_that(".crdc_mirror_parquet leaves no mirror behind when a download fails", 
     "429")
   expect_false(dir.exists(local))
 })
+
+# --- Hardening the mirror (#48) ---------------------------------------------
+
+# A stand-in for download: writes each file, so the mirror has something to move.
+write_files <- function(urls, destfiles) {
+  for (f in destfiles) {
+    dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+    writeLines("x", f)
+  }
+}
+
+mirror_once <- function(local, download) {
+  .crdc_mirror_parquet("hf://datasets/civilytics/x@rel-1", "parquet", local,
+                       list_files = function(...) "parquet/a/data_0.parquet",
+                       download = download)
+}
+
+test_that("two mirrors at once do not touch each other's download (#48)", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  outer_files <- NULL
+  # A second mirror runs start to finish while the first is still downloading.
+  download <- function(urls, destfiles) {
+    write_files(urls, destfiles)
+    mirror_once(local, write_files)
+    outer_files <<- file.exists(destfiles)
+  }
+  expect_no_warning(out <- mirror_once(local, download))
+  expect_true(all(outer_files))
+  expect_equal(out, local)
+  expect_true(file.exists(file.path(local, "a/data_0.parquet")))
+  expect_equal(list.files(dirname(local)), "parquet")  # no staging folder left
+})
+
+test_that(".crdc_mirror_parquet stops when the move fails and no mirror exists (#48)", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  # Nothing was downloaded, so there is no staging folder to move.
+  expect_error(mirror_once(local, function(urls, destfiles) NULL), "Could not move")
+  expect_false(dir.exists(local))
+})
+
+test_that("a failed mirror removes its staging folder (#48)", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  download <- function(urls, destfiles) {
+    write_files(urls, destfiles)
+    stop("HTTP 503")
+  }
+  expect_error(mirror_once(local, download), "503")
+  expect_length(list.files(dirname(local)), 0)
+})
+
+# A stand-in for curl::multi_download(). `rounds` holds, per call, the status of
+# each file asked for: a number, or a string for a transfer that failed with that
+# curl error (status 0). It records what each call asked for.
+fake_fetch <- function(rounds) {
+  asked <- list()
+  fetch <- function(urls, destfiles, ...) {
+    asked[[length(asked) + 1L]] <<- urls
+    round <- rounds[[length(asked)]]
+    status <- suppressWarnings(as.numeric(round))
+    dropped <- is.na(status)
+    for (f in destfiles) writeLines("body", f)
+    data.frame(success = !dropped, status_code = ifelse(dropped, 0, status),
+               error = ifelse(dropped, unlist(round), NA_character_))
+  }
+  list(fetch = fetch, asked = function() asked)
+}
+
+hf_dest <- function(n) file.path(tempfile(), paste0("data_", seq_len(n), ".parquet"))
+
+test_that(".crdc_hf_download fetches again only the files that failed (#48)", {
+  dest <- hf_dest(4)
+  fake <- fake_fetch(list(list(200, 429, 503, "Connection reset by peer"), list(200, 200, 200)))
+  expect_message(
+    .crdc_hf_download(c("u1", "u2", "u3", "u4"), dest, base_wait = 0, fetch = fake$fetch),
+    "3 of 4 downloads failed")
+  expect_equal(fake$asked(), list(c("u1", "u2", "u3", "u4"), c("u2", "u3", "u4")))
+  expect_true(all(file.exists(dest)))
+})
+
+test_that(".crdc_hf_download stops at once on an error a retry cannot fix (#48)", {
+  for (case in list(list(404, "HTTP 404"), list(403, "HTTP 403"), list(401, "HTTP 401"),
+                    list("Could not resolve host: huggingface.co", "Could not resolve host"))) {
+    dest <- hf_dest(2)
+    fake <- fake_fetch(list(list(200, case[[1]])))
+    expect_error(
+      .crdc_hf_download(c("u1", "u2"), dest, base_wait = 0, fetch = fake$fetch),
+      case[[2]])
+    expect_length(fake$asked(), 1)
+    expect_false(file.exists(dest[2]))  # an error page is never left as a shard
+  }
+})
+
+test_that(".crdc_hf_download reports the status it gave up on (#48)", {
+  fake <- fake_fetch(rep(list(list(503)), 3))
+  err <- expect_error(
+    suppressMessages(.crdc_hf_download("u1", hf_dest(1), tries = 3L, base_wait = 0,
+                                       fetch = fake$fetch)),
+    "HTTP 503")
+  expect_no_match(conditionMessage(err), "429")
+  expect_length(fake$asked(), 3)
+})
+
+test_that(".crdc_with_retry does not retry a 404 or 403 (#48)", {
+  for (msg in c("HTTP 404 from https://x", "HTTP 403 from https://x", "HTTP 401 from https://x")) {
+    calls <- 0L
+    expect_error(
+      .crdc_with_retry(function() { calls <<- calls + 1L; stop(msg) }, base_wait = 0), msg)
+    expect_equal(calls, 1L)
+  }
+})
+
+test_that(".crdc_with_retry still retries a 5xx (#48)", {
+  calls <- 0L
+  fn <- function() { calls <<- calls + 1L; if (calls < 2L) stop("HTTP 503 from https://x"); "ok" }
+  expect_equal(suppressMessages(.crdc_with_retry(fn, base_wait = 0)), "ok")
+})
