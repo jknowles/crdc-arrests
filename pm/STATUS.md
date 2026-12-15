@@ -7,11 +7,11 @@
 
 ## Where this stands
 
-Release 2026.1 is published on Hugging Face, the API, the docs site, jaredknowles.com and GitHub. It is a preliminary update, and 2025.1 remains the release the white paper describes. The white paper, supplement and social posts render from 2025.1 again, whatever the local build holds (#42). A new user's first render now downloads the 2025.1 draws without running into Hugging Face's request limit, and `setup.R` builds CmdStan the way the models need (#44). Next is #48, which makes that download safe when two renders run at once; the API enhancements #3 and #5 are ready behind it.
+Release 2026.1 is published as a preliminary update that adds 2023-24 and New York City, and 2025.1 is still the release to cite. The API and the public demo app both serve 2026.1. The next small job is #53, which stops an interrupted model download from being used as if it were complete. The two API requests, district totals (#3) and a 90% interval (#5), are best planned together, and #3 first needs a decision about what "total" covers.
 
 ## Ready to work on next
 
-- **#48** Harden the draws mirror: concurrent renders, untested downloads, retrying permanent errors · `ws/release` — nothing is blocking it; owed work from an earlier change
+- **#53** An interrupted model download is later read as complete · `ws/release` — nothing is blocking it; something is currently wrong
 - **#3** Enhancement: district-level (TOTAL) estimates endpoint on crdc-api · `ws/api` — nothing is blocking it
 - **#5** Enhancement: support a 90% interval on the estimates API · `ws/api` — nothing is blocking it
 
@@ -26,11 +26,11 @@ Release 2026.1 is published on Hugging Face, the API, the docs site, jaredknowle
 
 | Stream | Commits since | Open | Debt | Owes docs |
 |---|---|---|---|---|
-| CRDC and CCD ingest and cleaning | 2 | 0 | 0 | no |
-| Bayesian models and draws | 1 | 2 | 1 | no |
-| Estimates API and docs site | 1 | 3 | 0 | no |
-| Published artifacts: HF dataset, tags, stages | 2 | 2 | 2 | no |
-| Paper, supplement, reports and posts | 3 | 0 | 0 | no |
+| CRDC and CCD ingest and cleaning | 0 | 0 | 0 | no |
+| Bayesian models and draws | 0 | 2 | 1 | no |
+| Estimates API and docs site | 0 | 3 | 0 | no |
+| Published artifacts: HF dataset, tags, stages | 3 | 2 | 1 | **yes** |
+| Paper, supplement, reports and posts | 0 | 0 | 0 | no |
 
 ## Recent decisions
 
@@ -48,7 +48,7 @@ Release 2026.1 is published on Hugging Face, the API, the docs site, jaredknowle
 
 _Nothing blocks anything else, so there is no graph to draw._
 
-- Marker: `b72f4527` (2026-10-18)
+- Marker: `7d82f501` (2026-10-18)
 - Commits since: 5
 - Open issues: 7
 

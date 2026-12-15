@@ -13,6 +13,12 @@ file carries the reasoning and the pointers.
 
 ---
 
+## 2026-12-15 · release · demo app moved to 2023-24; draws mirror hardened
+
+**Why:** crdc-demo named no release, so when 2026.1 became the API's default on October 18, the app began reading it and its shared links and one-year models broke unnoticed for eight weeks. The app now pins its release; a later release needs a matching change there.
+**Obligates:** #53 (an interrupted model download is later read as complete)
+**Refs:** #48, PR #52, Civilytics/crdc-demo#1 and PR #2 (23928dc)
+
 ## 2026-10-18 · writing · 2025.1 reports render again; first render no longer rate-limited
 
 **Why:** the white paper, supplement and social posts must keep reproducing 2025.1, the release the paper was vetted against. But local renders read whatever `export/` held, and since #9 the supplement had been running 2026.1's district collapse on 2025.1 data. A frozen copy of 2025.1's collapse in the report helpers reproduces it exactly; editing the pipeline function instead would have refit every model.
