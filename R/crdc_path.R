@@ -213,7 +213,6 @@ crdc_cache_dir <- function() {
   hf <- .crdc_hf_parts(base)
   files <- list_files(hf$repo, hf$rev, rel)
   if (!length(files)) stop("No files under ", rel, " at ", base, ".")
-  .crdc_clear_stale_staging(local)
   staging <- tempfile(paste0(basename(local), ".partial-"), tmpdir = dirname(local))
   on.exit(unlink(staging, recursive = TRUE), add = TRUE)
   download(.crdc_http(base, files), file.path(staging, substring(files, nchar(rel) + 2)))
@@ -247,6 +246,8 @@ crdc_path <- function(rel) {
   }
   # Remote big object: ensure cached, return local path.
   local <- .crdc_cache_path(base, rel)
+  # Before the cache check, so leftovers go even when the mirror is complete.
+  .crdc_clear_stale_staging(local)
   if (file.exists(local) || dir.exists(local)) return(local)
   dir.create(dirname(local), recursive = TRUE, showWarnings = FALSE)
   if (grepl("^parquet(/|$)", rel)) {

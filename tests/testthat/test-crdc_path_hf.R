@@ -167,13 +167,16 @@ test_that("a failed mirror removes its staging folder (#48)", {
   expect_length(list.files(dirname(local)), 0)
 })
 
-test_that("a mirror clears staging folders a killed run left, not recent ones (#48)", {
-  local <- file.path(tempfile(), "rel-1", "parquet")
+test_that("a read clears staging folders a killed run left, not recent ones (#48)", {
+  cache <- withr::local_tempdir()
+  withr::local_envvar(CRDC_CACHE = cache, CRDC_ARTIFACTS = "hf://datasets/civilytics/x@rel-1")
+  # The mirror is already complete, so this read downloads nothing.
+  local <- file.path(cache, "rel-1", "parquet")
   old <- paste0(local, ".partial-old")
   recent <- paste0(local, ".partial-recent")
-  for (d in c(old, recent)) write_files(NULL, file.path(d, "a", "data_0.parquet"))
+  for (d in c(local, old, recent)) write_files(NULL, file.path(d, "a", "data_0.parquet"))
   Sys.setFileTime(old, Sys.time() - 2 * 24 * 60 * 60)
-  mirror_once(local, write_files)
+  expect_equal(crdc_path("parquet"), local)
   expect_true(file.exists(file.path(local, "a/data_0.parquet")))
   expect_false(dir.exists(old))
   expect_true(dir.exists(recent))
