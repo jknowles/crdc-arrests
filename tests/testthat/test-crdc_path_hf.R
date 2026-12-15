@@ -167,6 +167,18 @@ test_that("a failed mirror removes its staging folder (#48)", {
   expect_length(list.files(dirname(local)), 0)
 })
 
+test_that("a mirror clears staging folders a killed run left, not recent ones (#48)", {
+  local <- file.path(tempfile(), "rel-1", "parquet")
+  old <- paste0(local, ".partial-old")
+  recent <- paste0(local, ".partial-recent")
+  for (d in c(old, recent)) write_files(NULL, file.path(d, "a", "data_0.parquet"))
+  Sys.setFileTime(old, Sys.time() - 2 * 24 * 60 * 60)
+  mirror_once(local, write_files)
+  expect_true(file.exists(file.path(local, "a/data_0.parquet")))
+  expect_false(dir.exists(old))
+  expect_true(dir.exists(recent))
+})
+
 # A stand-in for curl::multi_download(). `rounds` holds, per call, the status of
 # each file asked for: a number, or a string for a transfer that failed with that
 # curl error (status 0). It records what each call asked for.
@@ -198,7 +210,11 @@ test_that(".crdc_hf_download fetches again only the files that failed (#48)", {
 
 test_that(".crdc_hf_download stops at once on an error a retry cannot fix (#48)", {
   for (case in list(list(404, "HTTP 404"), list(403, "HTTP 403"), list(401, "HTTP 401"),
-                    list("Could not resolve host: huggingface.co", "Could not resolve host"))) {
+                    list("Could not resolve host: huggingface.co", "Could not resolve host"),
+                    # libcurl's wording for a refused connection differs by version
+                    list("Failed to connect to huggingface.co port 443 after 5 ms: Couldn't connect to server",
+                         "Failed to connect"),
+                    list("Could not connect to server", "Could not connect"))) {
     dest <- hf_dest(2)
     fake <- fake_fetch(list(list(200, case[[1]])))
     expect_error(

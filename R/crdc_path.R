@@ -145,7 +145,8 @@ crdc_cache_dir <- function() {
 # Which failed downloads are worth fetching again: 429, 5xx, and connections that
 # dropped. A connection that was never made (offline, or a bad host) is not.
 .crdc_download_retryable <- function(res) {
-  unreachable <- grepl("Could not (resolve|connect)", res$error)
+  unreachable <- grepl("Could not (resolve|connect)|Couldn't connect|Failed to connect",
+                       res$error)
   res$status_code == 429 | res$status_code >= 500 |
     (!res$success & res$status_code < 400 & !unreachable)
 }
@@ -190,6 +191,18 @@ crdc_cache_dir <- function() {
                length(todo), length(urls), tries, .crdc_download_reasons(res), urls[todo[1]]))
 }
 
+# How old a staging folder must be before another mirror may delete it. Far longer
+# than a mirror takes, so one still in progress is never touched.
+.CRDC_STALE_STAGING_SECS <- 24 * 60 * 60
+
+# Delete staging folders left by runs that were killed before they could clean up.
+.crdc_clear_stale_staging <- function(local) {
+  siblings <- list.files(dirname(local), full.names = TRUE)
+  staging  <- siblings[startsWith(basename(siblings), paste0(basename(local), ".partial"))]
+  age <- as.numeric(difftime(Sys.time(), file.mtime(staging), units = "secs"))
+  unlink(staging[!is.na(age) & age > .CRDC_STALE_STAGING_SECS], recursive = TRUE)
+}
+
 # Mirror an HF dataset folder (the draws tree) to `local` once: list it, download
 # each file, then move the finished copy into place, so a failed mirror is never
 # read as a complete cache. Each call stages into its own folder, because
@@ -200,6 +213,7 @@ crdc_cache_dir <- function() {
   hf <- .crdc_hf_parts(base)
   files <- list_files(hf$repo, hf$rev, rel)
   if (!length(files)) stop("No files under ", rel, " at ", base, ".")
+  .crdc_clear_stale_staging(local)
   staging <- tempfile(paste0(basename(local), ".partial-"), tmpdir = dirname(local))
   on.exit(unlink(staging, recursive = TRUE), add = TRUE)
   download(.crdc_http(base, files), file.path(staging, substring(files, nchar(rel) + 2)))
